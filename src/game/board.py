@@ -47,6 +47,9 @@ class Game:
         return moves
 
     def play(self, move):
+        if self.is_terminal():
+            raise ValueError("Game is already over.")
+
         if type(move) is not int:
             raise TypeError("Move must be an integer index.") #nuoc di phai la so nguyen
 
