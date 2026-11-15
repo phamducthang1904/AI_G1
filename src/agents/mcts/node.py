@@ -12,10 +12,13 @@ class Node:
         self.N = 0                        # số lần nút được thăm
 
     def is_fully_expanded(self):
-        raise NotImplementedError         # TODO (B)
+        # Đã thử hết mọi nước đi từ nút này (mọi nước đều đã có nút con).
+        return len(self.untried_moves) == 0
 
     def is_terminal(self):
-        raise NotImplementedError         # TODO (B)
+        # Nút kết thúc: không còn nước chưa thử và cũng không có con.
+        # (Khi tạo nút mà ván đã kết thúc, phải truyền untried_moves=[].)
+        return len(self.untried_moves) == 0 and len(self.children) == 0
 
     def win_rate(self):
         return self.W / self.N if self.N else 0.0
