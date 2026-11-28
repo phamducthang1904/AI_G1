@@ -21,12 +21,14 @@ class MinimaxAgent(Agent):
         best_move = None
         best_score = float("-inf")
 
+        remaining_depth = None if self.depth is None else self.depth - 1
+
         for move in game.legal_moves():
             #thu nuoc di
             next_game = game.copy()
             next_game.play(move)
 
-            score = self._search(next_game, self.depth, float("-inf")
+            score = self._search(next_game, remaining_depth, best_score
                                 , float("inf"), False, root_player)
 
             if score > best_score:
@@ -49,6 +51,13 @@ class MinimaxAgent(Agent):
 
             return -1 # thua
 
+        if depth is not None and depth <= 0:
+            if self.eval_fn is not None:
+                return self.eval_fn(game, root_player)
+            return 0
+
+        next_depth = None if depth is None else depth - 1
+   
         if maximizing:
             best_score = float("-inf")
         else:
@@ -61,12 +70,17 @@ class MinimaxAgent(Agent):
 
             # Xem ket qua 
             score = self._search(
-                next_game, depth, alpha, beta, not maximizing, root_player
+                next_game, next_depth, alpha, beta, not maximizing, root_player
             )
             if maximizing:
                 best_score = max(best_score, score)
+                alpha = max(alpha, best_score)
             else:
                 best_score = min(best_score, score)
+                beta = min(beta, best_score)
+
+            if self.alpha_beta and alpha >= beta:
+                break
 
         return best_score
 
