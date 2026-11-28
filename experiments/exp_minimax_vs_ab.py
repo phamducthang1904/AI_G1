@@ -1,4 +1,7 @@
 """[A] Bảng số nút Minimax và Alpha-Beta trên 3x3 và bàn lớn."""
+import csv
+from pathlib import Path
+
 from src import config
 from src.agents.minimax import MinimaxAgent
 from src.game.board import Game
@@ -12,6 +15,7 @@ def run():
         (config.SMALL_SIZE, config.SMALL_WIN, small_position, None),
         (main_size, config.MAIN_WIN, main_position, 2),
     ]
+    rows = []
 
     print(f"{'Board':<8} {'Depth':<6} {'Played moves':<22} {'Minimax':>8} {'Alpha-Beta':>10}")
     for size, win_len, positions, depth in cases:
@@ -28,10 +32,23 @@ def run():
 
         board_label = f"{size}x{size}"
         depth_label = "Full" if depth is None else str(depth)
+        minimax_nodes = minimax.stats()["nodes"]
+        alpha_beta_nodes = alpha_beta.stats()["nodes"]
+        rows.append((size, win_len, depth_label, str(moves), minimax_nodes, alpha_beta_nodes))
         print(
             f"{board_label:<8} {depth_label:<6} {str(moves):<22} "
-            f"{minimax.stats()['nodes']:>8} {alpha_beta.stats()['nodes']:>10}"
+            f"{minimax_nodes:>8} {alpha_beta_nodes:>10}"
         )
+
+    output_path = Path(config.RESULTS_CSV_DIR) / "minimax_vs_ab.csv"
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    with output_path.open("w", encoding="utf-8", newline="") as output_file:
+        writer = csv.writer(output_file)
+        writer.writerow([
+            "board_size", "win_len", "depth", "played_moves", "minimax_nodes", "alpha_beta_nodes",
+        ])
+        writer.writerows(rows)
+    print(f"\nCSV: {output_path}")
 
 
 if __name__ == "__main__":

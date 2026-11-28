@@ -3,6 +3,7 @@
 import logging
 from queue import Empty, SimpleQueue
 from threading import Thread
+from time import perf_counter
 import tkinter as tk
 from tkinter import ttk
 
@@ -41,9 +42,12 @@ def _make_agent(algorithm, difficulty, game):
 
 def _choose_move(agent, position, result):
     try:
-        result.put((agent.choose_move(position), None))
+        started = perf_counter()
+        move = agent.choose_move(position)
+        elapsed_ms = (perf_counter() - started) * 1000
+        result.put((move, elapsed_ms, agent.stats().get("nodes"), None))
     except Exception as error:
-        result.put((None, error))
+        result.put((None, None, None, error))
 
 
 class BoardView(tk.Canvas):
@@ -117,14 +121,33 @@ class MatchView(tk.Frame):
             1: tk.StringVar(self, "Easy"),
             2: tk.StringVar(self, "Normal"),
         }
+        self.last_ai_move = tk.StringVar(self)
+        self.ai_time = tk.StringVar(self)
+        self.ai_nodes = tk.StringVar(self)
         self.game = Game(MAIN_SIZE, MAIN_WIN)
         self.turn_timer = None
         self.search_running = False
 
         self.board = BoardView(self, self.game, self._human_move)
         self.board.grid(row=0, column=0, sticky="n")
+        self._build_ai_stats()
         self._build_settings()
         self.new_game()
+
+    def _build_ai_stats(self):
+        panel = tk.Frame(self, background="white", highlightthickness=1,
+                         highlightbackground=OUTLINE, padx=12, pady=8)
+        panel.grid(row=1, column=0, sticky="ew", padx=self.board.margin, pady=(0, 24))
+        for column, (label, value) in enumerate([
+            ("Last AI move", self.last_ai_move),
+            ("Think time", self.ai_time),
+            ("Nodes", self.ai_nodes),
+        ]):
+            panel.columnconfigure(column, weight=1)
+            tk.Label(panel, text=label, background="white", foreground=MUTED,
+                     font=("Segoe UI", 9)).grid(row=0, column=column, sticky="w", padx=4)
+            tk.Label(panel, textvariable=value, background="white", foreground=TEXT,
+                     font=("Segoe UI", 10, "bold")).grid(row=1, column=column, sticky="w", padx=4)
 
     def _build_settings(self):
         panel = tk.Frame(self, width=236, background="white", highlightthickness=1,
@@ -183,6 +206,9 @@ class MatchView(tk.Frame):
             for player in ai_players
         }
         self.game = Game(MAIN_SIZE, MAIN_WIN)
+        self.last_ai_move.set("No AI move yet")
+        self.ai_time.set("—")
+        self.ai_nodes.set("—")
         self._show_turn()
 
     def _human_move(self, move):
@@ -221,7 +247,7 @@ class MatchView(tk.Frame):
 
     def _finish_ai_turn(self, game, result):
         try:
-            move, error = result.get_nowait()
+            move, elapsed_ms, nodes, error = result.get_nowait()
         except Empty:
             self.after(25, self._finish_ai_turn, game, result)
             return
@@ -233,7 +259,13 @@ class MatchView(tk.Frame):
                 logging.error("AI move failed: %s", error if error is not None else move)
                 self.board.show(game, "AI move failed. Start a new game.")
                 return
+            symbol = self.board.symbols[game.current_player]
+            algorithm, _ = self.ai_settings[game.current_player]
             game.play(move)
+            self.last_ai_move.set(f"{symbol} · {algorithm}")
+            self.ai_time.set(f"{elapsed_ms:.1f} ms")
+            count_label = "in tree" if algorithm == "MCTS" else "visited"
+            self.ai_nodes.set(f"{nodes:,} {count_label}" if nodes is not None else "—")
 
         self._show_turn()
 
