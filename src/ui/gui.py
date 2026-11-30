@@ -1,12 +1,281 @@
-"""[A] Giao diện demo. Chọn một công nghệ (Pygame / Tkinter / web) rồi thống nhất với nhóm.
+"""[A] Giao diện chọn chế độ và chơi trên bàn cờ Tkinter."""
 
-Cần có: chọn chế độ (người-AI, AI-AI), chọn thuật toán và mức khó, nút ván mới,
-hiện thời gian nghĩ + số nút đã duyệt, và (bonus) bảng W, N, W/N của MCTS.
-"""
+import logging
+from queue import Empty, SimpleQueue
+from threading import Thread
+from time import perf_counter
+import tkinter as tk
+from tkinter import ttk
+
+from src.agents.mcts.mcts import MCTSAgent
+from src.agents.minimax import MinimaxAgent
+from src.config import MAIN_SIZE, MAIN_WIN
+from src.game.board import Game
+
+
+BACKGROUND = "#f4f7fb"
+TEXT = "#15233b"
+MUTED = "#475772"
+OUTLINE = "#c9d4e4"
+BLUE = "#1b56b0"
+ORANGE = "#ab4720"
+
+HUMAN_VS_AI = "Human vs AI"
+AI_VS_AI = "AI vs AI"
+ALGORITHMS = ("Minimax", "Alpha-Beta", "MCTS")
+DIFFICULTIES = ("Easy", "Normal", "Hard")
+MAX_OPEN_CELLS_AT_DEPTH_THREE = 24
+
+
+def _make_agent(algorithm, difficulty, game):
+    level = DIFFICULTIES.index(difficulty)
+    if algorithm == "MCTS":
+        return MCTSAgent(iterations=(100, 500, 1000)[level])
+
+    depth = level + 1
+    # Giữ lượt Hard trên bàn lớn trong thời gian phù hợp cho demo.
+    if depth == 3 and len(game.legal_moves()) > MAX_OPEN_CELLS_AT_DEPTH_THREE:
+        depth = 2
+    alpha_beta = algorithm == "Alpha-Beta"
+    return MinimaxAgent(depth=depth, alpha_beta=alpha_beta, move_ordering=alpha_beta)
+
+
+def _choose_move(agent, position, result):
+    try:
+        started = perf_counter()
+        move = agent.choose_move(position)
+        elapsed_ms = (perf_counter() - started) * 1000
+        result.put((move, elapsed_ms, agent.stats().get("nodes"), None))
+    except Exception as error:
+        result.put((None, None, None, error))
+
+
+class BoardView(tk.Canvas):
+    cell_size = 48
+    margin = 24
+    board_top = 94
+    symbols = {1: "X", 2: "O"}
+
+    def __init__(self, parent, game, on_move):
+        self.game = game
+        self.on_move = on_move
+        self.board_size = game.size * self.cell_size
+        super().__init__(
+            parent,
+            width=self.board_size + 2 * self.margin,
+            height=self.board_top + self.board_size + self.margin,
+            background=BACKGROUND,
+            highlightthickness=0,
+        )
+        self.bind("<Button-1>", self._play_at)
+
+    def _play_at(self, event):
+        x = event.x - self.margin
+        y = event.y - self.board_top
+        if not (0 <= x < self.board_size and 0 <= y < self.board_size):
+            return
+
+        row, col = y // self.cell_size, x // self.cell_size
+        self.on_move(row * self.game.size + col)
+
+    def show(self, game, status):
+        self.game = game
+        self.delete("all")
+        self.create_text(
+            self.margin, 22, anchor="nw", text=f"{game.win_len} in a row to win",
+            font=("Segoe UI", 17, "bold"), fill=TEXT,
+        )
+        self.create_text(
+            self.margin, 58, anchor="nw", text=status,
+            font=("Segoe UI", 12), fill=MUTED, tags="status",
+        )
+
+        for move, player in enumerate(game.board):
+            row, col = game.to_rc(move)
+            x = self.margin + col * self.cell_size
+            y = self.board_top + row * self.cell_size
+            self.create_rectangle(
+                x, y, x + self.cell_size, y + self.cell_size,
+                fill="#e9f1fe" if move == game.last_move else "#ffffff",
+                outline=OUTLINE,
+            )
+            if player != game.EMPTY:
+                self.create_text(
+                    x + self.cell_size / 2, y + self.cell_size / 2,
+                    text=self.symbols[player], font=("Segoe UI", 24, "bold"),
+                    fill=BLUE if player == 1 else ORANGE,
+                )
+
+
+class MatchView(tk.Frame):
+    turn_delay = 220
+
+    def __init__(self, parent):
+        super().__init__(parent, background=BACKGROUND)
+        self.mode = tk.StringVar(self, HUMAN_VS_AI)
+        self.algorithms = {
+            1: tk.StringVar(self, "Minimax"),
+            2: tk.StringVar(self, "Alpha-Beta"),
+        }
+        self.difficulties = {
+            1: tk.StringVar(self, "Easy"),
+            2: tk.StringVar(self, "Normal"),
+        }
+        self.last_ai_move = tk.StringVar(self)
+        self.ai_time = tk.StringVar(self)
+        self.ai_nodes = tk.StringVar(self)
+        self.game = Game(MAIN_SIZE, MAIN_WIN)
+        self.turn_timer = None
+        self.search_running = False
+
+        self.board = BoardView(self, self.game, self._human_move)
+        self.board.grid(row=0, column=0, sticky="n")
+        self._build_ai_stats()
+        self._build_settings()
+        self.new_game()
+
+    def _build_ai_stats(self):
+        panel = tk.Frame(self, background="white", highlightthickness=1,
+                         highlightbackground=OUTLINE, padx=12, pady=8)
+        panel.grid(row=1, column=0, sticky="ew", padx=self.board.margin, pady=(0, 24))
+        for column, (label, value) in enumerate([
+            ("Last AI move", self.last_ai_move),
+            ("Think time", self.ai_time),
+            ("Nodes", self.ai_nodes),
+        ]):
+            panel.columnconfigure(column, weight=1)
+            tk.Label(panel, text=label, background="white", foreground=MUTED,
+                     font=("Segoe UI", 9)).grid(row=0, column=column, sticky="w", padx=4)
+            tk.Label(panel, textvariable=value, background="white", foreground=TEXT,
+                     font=("Segoe UI", 10, "bold")).grid(row=1, column=column, sticky="w", padx=4)
+
+    def _build_settings(self):
+        panel = tk.Frame(self, width=236, background="white", highlightthickness=1,
+                         highlightbackground=OUTLINE, padx=16, pady=14)
+        panel.grid(row=0, column=1, sticky="new", padx=(0, 24), pady=24)
+        panel.columnconfigure(0, weight=1)
+        tk.Label(panel, text="Match settings", background="white", foreground=TEXT,
+                 font=("Segoe UI", 14, "bold")).grid(row=0, column=0, sticky="w")
+
+        mode_picker = self._add_option(panel, 1, "Play mode", self.mode, (HUMAN_VS_AI, AI_VS_AI))
+        mode_picker.bind("<<ComboboxSelected>>", self._update_settings)
+
+        self.player_labels = {}
+        self.player_pickers = {}
+        for player, row, color in ((1, 3, BLUE), (2, 8, ORANGE)):
+            label = tk.Label(panel, background="white", foreground=color,
+                             font=("Segoe UI", 10, "bold"))
+            label.grid(row=row, column=0, sticky="w", pady=(16, 0))
+            self.player_labels[player] = label
+            self.player_pickers[player] = (
+                self._add_option(panel, row + 1, "Algorithm", self.algorithms[player], ALGORITHMS),
+                self._add_option(panel, row + 3, "Difficulty", self.difficulties[player], DIFFICULTIES),
+            )
+
+        tk.Button(
+            panel, text="New Game", command=self.new_game,
+            background=BLUE, foreground="white", activebackground="#154990",
+            activeforeground="white", relief="flat", pady=7, font=("Segoe UI", 10, "bold"),
+        ).grid(row=13, column=0, sticky="ew", pady=(16, 0))
+        tk.Label(panel, text="Changes apply to the next game.", background="white",
+                 foreground=MUTED, font=("Segoe UI", 9)).grid(row=14, column=0, sticky="w", pady=(6, 0))
+        self._update_settings()
+
+    def _add_option(self, panel, row, label, value, options):
+        tk.Label(panel, text=label, background="white", foreground=MUTED,
+                 font=("Segoe UI", 9)).grid(row=row, column=0, sticky="w", pady=(5, 1))
+        picker = ttk.Combobox(panel, textvariable=value, values=options, state="readonly", width=21)
+        picker.grid(row=row + 1, column=0, sticky="ew")
+        return picker
+
+    def _update_settings(self, _event=None):
+        human = self.mode.get() == HUMAN_VS_AI
+        self.player_labels[1].configure(text="X  ·  You" if human else "X  ·  AI")
+        self.player_labels[2].configure(text="O  ·  AI")
+        for picker in self.player_pickers[1]:
+            picker.configure(state="disabled" if human else "readonly")
+
+    def new_game(self):
+        if self.turn_timer is not None:
+            self.after_cancel(self.turn_timer)
+            self.turn_timer = None
+
+        ai_players = (1, 2) if self.mode.get() == AI_VS_AI else (2,)
+        self.ai_settings = {
+            player: (self.algorithms[player].get(), self.difficulties[player].get())
+            for player in ai_players
+        }
+        self.game = Game(MAIN_SIZE, MAIN_WIN)
+        self.last_ai_move.set("No AI move yet")
+        self.ai_time.set("—")
+        self.ai_nodes.set("—")
+        self._show_turn()
+
+    def _human_move(self, move):
+        if self.game.current_player in self.ai_settings or self.game.is_terminal():
+            return
+        if self.game.board[move] == self.game.EMPTY:
+            self.game.play(move)
+            self._show_turn()
+
+    def _show_turn(self):
+        winner = self.game.winner()
+        player = self.game.current_player
+        symbol = self.board.symbols[player]
+        if winner is not None:
+            status = f"{self.board.symbols[winner]} wins"
+        elif self.game.is_draw():
+            status = "Draw"
+        elif player in self.ai_settings:
+            algorithm, _ = self.ai_settings[player]
+            status = f"{symbol} · {algorithm} is thinking"
+            if not self.search_running and self.turn_timer is None:
+                self.turn_timer = self.after(self.turn_delay, self._start_ai_turn)
+        else:
+            status = f"Your turn · {symbol}"
+        self.board.show(self.game, status)
+
+    def _start_ai_turn(self):
+        self.turn_timer = None
+        game = self.game
+        algorithm, difficulty = self.ai_settings[game.current_player]
+        agent = _make_agent(algorithm, difficulty, game)
+        result = SimpleQueue()
+        self.search_running = True
+        Thread(target=_choose_move, args=(agent, game.copy(), result), daemon=True).start()
+        self._finish_ai_turn(game, result)
+
+    def _finish_ai_turn(self, game, result):
+        try:
+            move, elapsed_ms, nodes, error = result.get_nowait()
+        except Empty:
+            self.after(25, self._finish_ai_turn, game, result)
+            return
+
+        self.search_running = False
+        # Ván có thể đã được thay thế trong lúc AI đang tính nước đi.
+        if game is self.game:
+            if error is not None or move not in game.legal_moves():
+                logging.error("AI move failed: %s", error if error is not None else move)
+                self.board.show(game, "AI move failed. Start a new game.")
+                return
+            symbol = self.board.symbols[game.current_player]
+            algorithm, _ = self.ai_settings[game.current_player]
+            game.play(move)
+            self.last_ai_move.set(f"{symbol} · {algorithm}")
+            self.ai_time.set(f"{elapsed_ms:.1f} ms")
+            count_label = "in tree" if algorithm == "MCTS" else "visited"
+            self.ai_nodes.set(f"{nodes:,} {count_label}" if nodes is not None else "—")
+
+        self._show_turn()
 
 
 def main():
-    raise NotImplementedError
+    root = tk.Tk()
+    root.title("Tic-Tac-Toe")
+    root.resizable(False, False)
+    MatchView(root).pack()
+    root.mainloop()
 
 
 if __name__ == "__main__":
