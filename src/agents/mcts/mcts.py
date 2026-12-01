@@ -96,6 +96,11 @@ class MCTSAgent(Agent):
         if self.select_by == "W/N":
             return max(self.root.children, key=lambda ch: ch.win_rate())
         raise ValueError("select_by phải là 'N' hoặc 'W/N'")
+    
+    def root_stats(self):
+        """Trả về list dict {move, W, N, win_rate} của các nút con ở gốc, sắp theo N giảm dần."""
+        return [{"move": ch.move, "W": ch.W, "N": ch.N, "win_rate": ch.win_rate()}
+                for ch in sorted(self.root.children, key=lambda ch: -ch.N)]
 
     def print_root_stats(self):
         """In bảng W, N, W/N của các nút con ở gốc (dùng cho report và demo)."""
