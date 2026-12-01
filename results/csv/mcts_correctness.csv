@@ -1,0 +1,5 @@
+opponent,iterations,games,wins,draws,losses,win_rate,score,ms_per_move
+alpha-beta tối ưu,100,10,0,8,2,0.0,0.4,6.139186500950018
+alpha-beta tối ưu,1000,10,0,10,0,0.0,0.5,57.98951500051771
+ngẫu nhiên,100,10,10,0,0,1.0,1.0,7.081094999496902
+ngẫu nhiên,1000,10,10,0,0,1.0,1.0,62.09719833010846
