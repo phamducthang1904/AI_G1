@@ -17,10 +17,37 @@
 \section{Experimental Setup}
 \section{Results}
 \subsection{Minimax vs Alpha-Beta}
+We measured the number of search nodes visited when selecting one move from
+each of two positions with four moves already played. For each position,
+Minimax and Alpha-Beta searched to the same depth and tried moves in the same
+order. On the $3 \times 3$ board, both searched to the end of the game. On the
+$9 \times 9$ board, both used a depth limit of two moves and the same heuristic
+to evaluate nonterminal positions at that limit.
+
+\begin{table}[htbp]
+\caption{Search nodes visited by Minimax and Alpha-Beta}
+\label{tab:minimax-vs-alphabeta}
+\centering
+\begin{tabular}{l l r r r}
+\toprule
+Board & Depth & Minimax & Alpha-Beta & Reduction \\
+\midrule
+$3 \times 3$ & Full & 156 & 59 & 62.2\% \\
+$9 \times 9$ & 2 moves & 5,929 & 2,534 & 57.3\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+As shown in Table~\ref{tab:minimax-vs-alphabeta}, Alpha-Beta visited 97 fewer
+nodes on the $3 \times 3$ board and 3,395 fewer on the $9 \times 9$ board.
+Pruning skips branches once their bounds show that they cannot improve the
+current choice. The size of the reduction depends on the position and the
+order in which moves are tried.
+
 \subsection{MCTS-UCT}           % figure by c, tables of W, N, W/N, win/draw/loss
 \subsection{Rollout comparison}
 \section{Discussion}            % answer each RQ, N vs W/N analysis, limitations
 \section{Conclusion}
-\begin{thebibliography}{1}
-\end{thebibliography}
+% \begin{thebibliography}{1}
+% \end{thebibliography}
 \end{document}
