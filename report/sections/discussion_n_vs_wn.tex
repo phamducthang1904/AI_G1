@@ -1,0 +1,72 @@
+% [B] Discussion: why the final move is chosen by the largest N instead of the largest W/N.
+% Include in main.tex (Discussion) with:  \input{sections/discussion_n_vs_wn}
+\subsection{Choosing the final move: $N$ versus $W/N$}
+\label{sec:disc-n-vs-wn}
+
+After the last iteration the root offers two natural rules for the move to play: the \emph{robust child}
+$\arg\max_i N_i$ and the \emph{max child} $\arg\max_i W_i/N_i$ \cite{Chaslot2008}. We answer the research
+question ``why the most visited move rather than the highest win rate?'' in three steps: a statistical argument,
+a consequence of the UCT rule, and our measurements, which also show where the argument stops being valid.
+
+\paragraph{Statistical argument.}
+The ratio $W_i/N_i$ is a sample mean whose standard error is about $\sqrt{p_i(1-p_i)/N_i}$, so it is only
+trustworthy for moves with many visits. Taking an $\arg\max$ over many noisy estimates is biased upward: a move
+with $N_i=1$ and one lucky win has $W_i/N_i=1$ and would beat a well-explored move with $W/N=0.70$ (the
+worked example in the Methods section). The more candidate moves, the more likely it is that one of them
+looks excellent by chance. The visit count carries a built-in confidence filter instead.
+
+\paragraph{Consequence of the UCT rule.}
+Rule~(\ref{eq:uct}) only keeps visiting a move while its upper confidence bound stays the highest. A move
+accumulates many visits only if its estimate survived many comparisons against the other moves, and the UCB1
+analysis bounds the visits of every suboptimal move by $O(\ln n/\Delta_i^2)$ \cite{Auer2002}, so almost all
+visits end up on the best move. Hence $N_i$ is large exactly for the moves that are both promising and
+verified, and a single rollout changes it by $1$ out of many, whereas it can change $W_i/N_i$ of a rarely
+visited move by $1/N_i$. This is also why the choice by $N$ is stable at the root, where the final decision is
+made: in the root table of Section~\ref{sec:results-mcts} the move that blocks the opponent receives $801$ of
+$1000$ visits, with $W/N=0.61$.
+
+\paragraph{What our measurements show.}
+We compared both rules on the \emph{same} search tree, so that only the final choice differs. On
+$3{\times}3$, over $2000$ searches per budget on positions whose optimal moves are known by exact solution,
+the two rules choose an optimal move equally often from $50$ iterations on (differences below $0.002$;
+e.g.\ $0.967$ vs.\ $0.967$ at $500$ and $0.994$ vs.\ $0.994$ at $1000$ iterations);
+below that, $W/N$ is slightly \emph{better} ($0.685$ vs.\ $0.643$ at $10$ iterations, $0.768$ vs.\ $0.744$ at
+$20$). In head-to-head play on $9{\times}9$ with $50$ games per setting, the $N$ rule scores only $0.32$ at
+$20$ iterations and $0.36$ at $100$ iterations against the $W/N$ rule, and is equal at $500$ iterations
+($0.48$) (Table~\ref{tab:n-vs-wn-match}). So in our data the advantage of the $N$ rule predicted by the
+argument above is \emph{not} observed at small budgets.
+
+\begin{table}[t]
+  \centering
+  \caption{Final-move rule $N$ against $W/N$ with the same $c=1.4$ and iterations; 50 games per row, first player alternating.}
+  \label{tab:n-vs-wn-match}
+  \input{tables/n_vs_wn_match}
+\end{table}
+
+\paragraph{Explanation: ties in $N$.}
+The statistical argument assumes that visit counts have separated. UCT first tries every legal move once
+($N_i=0\Rightarrow$ priority $+\infty$), so with $b$ legal moves the root counts are all equal to $1$ until
+$b$ iterations have been spent, and they remain close to each other for a while afterwards. On the main board
+the root has about $75$ legal moves in our test positions; Table~\ref{tab:n-ties} shows that the move with the
+largest $N$ is tied with another move in essentially every search at $20$ and $100$ iterations ($1.00$ and
+$0.99$), and still in $0.36$ and $0.20$ of the searches at $500$ and $1000$ iterations. When $N$ is tied the
+rule contains no information about move quality and reduces to the order in which moves were stored, whereas
+$W/N$ at least uses the result of the few rollouts that were played. For example, in the root table of the
+$3{\times}3$ position at $20$ iterations, moves $8$ and $3$ are both tied at $N=5$, and only $W/N$ ($0.70$ vs.\
+$0.50$) separates them and selects the correct blocking move $8$.
+
+\begin{table}[t]
+  \centering
+  \caption{Ties in the most visited root move on $9{\times}9$ (30 random positions, 3 seeds each, $c=1.4$).}
+  \label{tab:n-ties}
+  \input{tables/n_ties}
+\end{table}
+
+\paragraph{Conclusion.}
+Choosing by $N$ is the principled rule when the budget is large compared with the branching factor, because
+then $N$ is a low-variance, self-verified statistic and $W/N$ suffers from the winner's-curse bias described
+above. With very few iterations relative to the number of legal moves, $N$ has not separated and
+$W/N$ is not worse; a hybrid that selects by $N$ and breaks ties by $W/N$ (a ``robust-max'' rule
+\cite{Chaslot2008}) is a sensible default. Limitations: our $3{\times}3$ positions are small and the
+$9{\times}9$ comparison uses plain random rollouts; the benefit of the $N$ rule may be larger with stronger
+rollouts or much larger budgets, which we did not test.

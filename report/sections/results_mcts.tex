@@ -1,0 +1,85 @@
+% [B] Results, subsection "MCTS-UCT". Tables in report/tables/ are generated from results/csv by
+%   python -m experiments.make_report_tables
+% Include in main.tex with:  \input{sections/results_mcts}
+\subsection{MCTS-UCT}
+\label{sec:results-mcts}
+
+All MCTS agents use random rollouts and the final move is the most visited root move unless stated
+otherwise. A result $W/D/L$ counts wins, draws and losses of the agent under test; the \emph{score} is
+$(W+0.5D)/\text{games}$. Games alternate the first player.
+
+\paragraph{No defeat on $3{\times}3$.}
+Table~\ref{tab:correctness} reports $50$ games per row of MCTS ($c=1.4$) against an optimal Alpha-Beta
+player (full-depth search) and against a random player. MCTS lost no game to the optimal player with $1000$ and
+$5000$ iterations and lost one game with $2000$ iterations; with fewer iterations it lost $14$ games
+($100$ iterations) and $7$ games ($500$ iterations). Every loss occurred when MCTS moved second. Against the
+random player MCTS lost only at $100$ iterations ($3$ games, also as second player). The claim
+``MCTS never loses at Tic-Tac-Toe'' is therefore supported empirically from about $1000$ iterations, not for
+very small budgets, and it is a statement about $3{\times}3$, which is a solved draw: for the $9{\times}9$,
+$5$-in-a-row board there is no optimal opponent against which it could be verified.
+
+\begin{table}[t]
+  \centering
+  \caption{MCTS-UCT on $3{\times}3$: wins/draws/losses of MCTS in 50 games per row ($c=1.4$).}
+  \label{tab:correctness}
+  \input{tables/correctness}
+\end{table}
+
+\paragraph{Effect of $c$.}
+For $c\in\{0.5,1.0,1.4,2.0\}$ and $100$--$5000$ iterations, each setting played a fixed reference agent
+(MCTS, $c=1.4$, $1000$ iterations). Figure~\ref{fig:c-3x3} and Table~\ref{tab:c-score-3x3} show the results on
+$3{\times}3$ (50 games per cell): from $500$ iterations on all four values of $c$ are
+indistinguishable from the reference (scores $0.48$--$0.51$, nearly all games drawn), because $3{\times}3$
+is too small for exploration to matter once the tree covers the game. Differences appear only at
+$100$ iterations, where smaller $c$ is better ($0.38$ for $c=0.5$ against $0.32$ for $c=2.0$): with so few
+iterations extra exploration spends visits on moves that are not worth refining.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{../results/figures/mcts_c_3x3.png}
+  \caption{Score against the reference MCTS ($c=1.4$, 1000 iterations) on $3{\times}3$, one curve per $c$.}
+  \label{fig:c-3x3}
+\end{figure}
+
+\begin{table}[t]
+  \centering
+  \caption{Score on $3{\times}3$ by $c$ (rows) and iterations (columns); $0.5$ means equal to the reference.}
+  \label{tab:c-score-3x3}
+  \input{tables/c_score_3x3}
+\end{table}
+
+On the main board ($9{\times}9$, five in a row) the picture is richer because draws are impossible in
+practice and the choice of $c$ interacts with the budget (Figure~\ref{fig:c-9x9}, Table~\ref{tab:c-wdl-9x9}).
+Scores rise with the number of iterations for every $c$, as expected when the reference is fixed at $1000$.
+% TODO(B): after the full run (50 games per cell, 5 iteration values) re-read Table c_wdl_9x9 and
+% replace this paragraph with the observed ranking of c at each budget; do not claim a best c before then.
+The number of games per cell in the table below is \input{tables/c_games_9x9}.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{../results/figures/mcts_c_9x9.png}
+  \caption{Score against the reference MCTS on $9{\times}9$, five in a row, one curve per $c$.}
+  \label{fig:c-9x9}
+\end{figure}
+
+\begin{table}[t]
+  \centering
+  \caption{Wins/draws/losses on $9{\times}9$ by $c$ (rows) and iterations (columns) against the reference.}
+  \label{tab:c-wdl-9x9}
+  \input{tables/c_wdl_9x9}
+\end{table}
+
+\paragraph{Root statistics.}
+Table~\ref{tab:root} lists $W$, $N$ and $W/N$ of the root children for a $3{\times}3$ position in which
+the opponent threatens a diagonal and cell $8$ is the only move that does not lose. With $20$ iterations only
+five moves have been tried, with visit counts $5,5,4,3,3$; with $1000$ iterations cell $8$ received $801$
+visits ($W/N=0.61$) while every other move received between $41$ and $55$ visits and has $W/N\le 0.24$:
+visits concentrate on the best move as the UCT analysis predicts.
+
+\begin{table}[t]
+  \centering
+  \caption{Root statistics of MCTS ($c=1.4$) after 20 iterations (left) and 1000 iterations (right).}
+  \label{tab:root}
+  \begin{minipage}[t]{0.48\columnwidth}\centering\input{tables/root_stats_20}\end{minipage}\hfill
+  \begin{minipage}[t]{0.48\columnwidth}\centering\input{tables/root_stats_1000}\end{minipage}
+\end{table}

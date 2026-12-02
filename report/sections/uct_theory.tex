@@ -1,0 +1,71 @@
+% [B] Methods, subsection "MCTS with UCT": mathematical basis of the UCT formula (bonus).
+% Include in main.tex with:  \input{sections/uct_theory}
+\subsection{MCTS with UCT}
+
+\paragraph{Algorithm.}
+Each iteration of MCTS performs four steps: \emph{selection} (descend the tree using a tree policy),
+\emph{expansion} (add one new child), \emph{simulation} (play to the end of the game with a rollout
+policy) and \emph{backpropagation} (update $N$ and $W$ on the path to the root) \cite{Browne2012}.
+A game result is mapped to a reward in $\{0,\tfrac12,1\}$ (loss, draw, win) from the point of view of the
+player who made the move leading to the node, so that each parent chooses the child that is best for the
+player to move there. At a node with parent visit count $N_p$, the child $i$ with $W_i$ accumulated reward
+after $N_i$ visits is scored by
+\begin{equation}
+  \mathrm{UCT}_i = \frac{W_i}{N_i} + c\sqrt{\frac{\ln N_p}{N_i}},
+  \label{eq:uct}
+\end{equation}
+and unvisited moves are tried first.
+
+\paragraph{Multi-armed bandit view.}
+Choosing a child at one node is a $K$-armed bandit problem: arm $i$ returns rewards in $[0,1]$ with unknown mean
+$\mu_i$. Let $\mu^\ast=\max_i\mu_i$ and $\Delta_i=\mu^\ast-\mu_i$. The goal is to keep the (pseudo-)regret
+$R_n=\sum_i \Delta_i\,\mathrm{E}[T_i(n)]$ small, where $T_i(n)$ is the number of pulls of arm $i$ in $n$
+rounds. Greedy play on the sample mean $W_i/N_i$ can lock onto an arm that was only unlucky or lucky early;
+pure exploration wastes pulls. A good policy must add an \emph{exploration bonus} to the sample mean.
+
+\paragraph{Why a square root.}
+After $s$ pulls, the sample mean $\bar X_{i,s}$ of independent rewards in $[0,1]$ satisfies Hoeffding's
+inequality
+\begin{equation}
+  \Pr\!\left(\mu_i \ge \bar X_{i,s}+\varepsilon\right)\le e^{-2s\varepsilon^{2}}.
+\end{equation}
+Setting the right-hand side to a target failure probability $\delta$ gives a confidence radius
+$\varepsilon=\sqrt{\ln(1/\delta)/(2s)}$: the uncertainty about an arm shrinks like $1/\sqrt{s}$, because the
+variance of a mean of $s$ samples is proportional to $1/s$. The bonus in (\ref{eq:uct}) is exactly such a
+radius; adding it to $W_i/N_i$ gives an optimistic upper confidence bound (``optimism in the face of
+uncertainty''): a rarely tried move has a wide interval and is tried again, a well-sampled bad move has a
+narrow interval and is dropped.
+
+\paragraph{Why a logarithm.}
+The failure probability cannot be fixed: over $n$ rounds the policy makes about $n$ decisions, and a union bound
+over rounds requires $\delta$ to shrink with time. Choosing $\delta=t^{-4}$ at round $t$ gives
+$\varepsilon=\sqrt{2\ln t/s}$, which is the UCB1 index \cite{Auer2002}
+$\bar X_i+\sqrt{2\ln t/ T_i}$. The logarithm grows so slowly that the bonus of an arm that is not pulled still
+increases, so every arm is eventually revisited, yet it increases slowly enough that a suboptimal arm is revisited
+only $O(\ln n)$ times. Auer et al.\ prove for UCB1 that
+\begin{equation}
+  \mathrm{E}[T_i(n)]\le \frac{8\ln n}{\Delta_i^{2}}+1+\frac{\pi^{2}}{3},
+\end{equation}
+which gives a regret bound
+\begin{equation}
+  R_n\le\sum_{i:\Delta_i>0}\left(\frac{8\ln n}{\Delta_i}+\Bigl(1+\frac{\pi^{2}}{3}\Bigr)\Delta_i\right),
+\end{equation}
+i.e.\ logarithmic regret, which matches the order of the Lai--Robbins lower bound. In (\ref{eq:uct}) the
+parent's visit count $N_p$ plays the role of the round number $t$ and $N_i$ of $T_i$.
+
+\paragraph{The constant $c$.}
+For rewards in $[0,1]$, UCB1 corresponds to $c=\sqrt2$. UCT applies this rule at every node of the search tree
+\cite{Kocsis2006} and is shown to converge: the probability of selecting a suboptimal move tends to zero and the
+estimated values converge to the minimax values as the number of iterations grows. The theoretical constant,
+however, is derived for worst-case reward distributions, and in the analysis of UCT the constant is
+problem-dependent; moreover rewards at inner nodes are not stationary, because the values of a node change as its subtree
+is refined. In practice $c$ is therefore a tuning parameter, which we study empirically over
+$c\in\{0.5,1.0,1.4,2.0\}$ (Section~\ref{sec:results-mcts}).
+
+\paragraph{Worked example.}
+Take $c=1.41$ and a parent with $N_p=21$ visits ($\ln 21\approx 3.045$). A move with $W=7,\ N=10$ scores
+$0.70+1.41\sqrt{3.045/10}\approx 1.48$, while a move visited once and lost ($W=0,\ N=1$) scores
+$0+1.41\sqrt{3.045/1}\approx 2.46$. The rarely tried move is selected although its sample mean is $0$:
+a single loss carries almost no information (the confidence interval has radius larger than $2$), so the
+policy keeps exploring it until further visits either confirm it is bad (the bonus shrinks like $1/\sqrt{N_i}$)
+or reveal that the early loss was bad luck.
