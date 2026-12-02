@@ -3,6 +3,7 @@
 Một "spec" mô tả một AI bằng tuple (picklable, dùng được với multiprocessing):
     ("random",)                      người chơi ngẫu nhiên
     ("mcts", c, iterations, select_by)   MCTS-UCT, select_by = "N" hoặc "W/N"
+    ("uct_variant", variant, c, iterations)   biến thể UCT, chọn theo N
     ("ab", depth)                    Alpha-Beta có sắp xếp nước đi (depth=None: tối ưu hoàn toàn)
 
 Mỗi cặp ván đổi lượt đi trước (ván chẵn: A đi trước). Kết quả tính theo góc nhìn của A:
@@ -14,6 +15,7 @@ import time
 from concurrent.futures import ProcessPoolExecutor
 
 from src.agents.mcts.mcts import MCTSAgent
+from src.agents.mcts.uct_variants import UCTVariantAgent
 from src.agents.minimax import MinimaxAgent
 from src.agents.random_agent import RandomAgent
 from src.game.board import Game
@@ -28,6 +30,9 @@ def make_agent(spec, seed):
     if kind == "mcts":
         _, c, iterations, select_by = spec
         return MCTSAgent(iterations=iterations, c=c, select_by=select_by, seed=seed)
+    if kind == "uct_variant":
+        _, variant, c, iterations = spec
+        return UCTVariantAgent(variant, iterations=iterations, c=c, seed=seed)
     if kind == "ab":
         return MinimaxAgent(depth=spec[1], alpha_beta=True, move_ordering=True)
     raise ValueError(f"spec không hợp lệ: {spec}")
