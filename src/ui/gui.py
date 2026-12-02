@@ -45,9 +45,10 @@ def _choose_move(agent, position, result):
         started = perf_counter()
         move = agent.choose_move(position)
         elapsed_ms = (perf_counter() - started) * 1000
-        result.put((move, elapsed_ms, agent.stats().get("nodes"), None))
+        mcts_moves = agent.root_stats() if isinstance(agent, MCTSAgent) else None
+        result.put((move, elapsed_ms, agent.stats().get("nodes"), mcts_moves, None))
     except Exception as error:
-        result.put((None, None, None, error))
+        result.put((None, None, None, None, error))
 
 
 class BoardView(tk.Canvas):
@@ -131,7 +132,11 @@ class MatchView(tk.Frame):
         self.board = BoardView(self, self.game, self._human_move)
         self.board.grid(row=0, column=0, sticky="n")
         self._build_ai_stats()
-        self._build_settings()
+        sidebar = tk.Frame(self, background=BACKGROUND)
+        sidebar.grid(row=0, column=1, rowspan=2, sticky="n", padx=(0, 24), pady=(24, 16))
+        sidebar.columnconfigure(0, weight=1)
+        self._build_settings(sidebar)
+        self._build_mcts_stats(sidebar)
         self.new_game()
 
     def _build_ai_stats(self):
@@ -149,10 +154,10 @@ class MatchView(tk.Frame):
             tk.Label(panel, textvariable=value, background="white", foreground=TEXT,
                      font=("Segoe UI", 10, "bold")).grid(row=1, column=column, sticky="w", padx=4)
 
-    def _build_settings(self):
-        panel = tk.Frame(self, width=236, background="white", highlightthickness=1,
+    def _build_settings(self, sidebar):
+        panel = tk.Frame(sidebar, background="white", highlightthickness=1,
                          highlightbackground=OUTLINE, padx=16, pady=14)
-        panel.grid(row=0, column=1, sticky="new", padx=(0, 24), pady=24)
+        panel.grid(row=0, column=0, sticky="ew")
         panel.columnconfigure(0, weight=1)
         tk.Label(panel, text="Match settings", background="white", foreground=TEXT,
                  font=("Segoe UI", 14, "bold")).grid(row=0, column=0, sticky="w")
@@ -180,6 +185,40 @@ class MatchView(tk.Frame):
         tk.Label(panel, text="Changes apply to the next game.", background="white",
                  foreground=MUTED, font=("Segoe UI", 9)).grid(row=14, column=0, sticky="w", pady=(6, 0))
         self._update_settings()
+
+    def _build_mcts_stats(self, sidebar):
+        self.mcts_panel = tk.Frame(sidebar, background="white", highlightthickness=1,
+                                   highlightbackground=OUTLINE, padx=8, pady=8)
+        self.mcts_panel.grid(row=1, column=0, sticky="ew", pady=(10, 0))
+        self.mcts_panel.columnconfigure(0, weight=1)
+        self.mcts_title = tk.Label(self.mcts_panel, background="white", foreground=TEXT,
+                                   font=("Segoe UI", 10, "bold"))
+        self.mcts_title.grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 4))
+
+        columns = ("move", "W", "N", "W/N")
+        self.mcts_table = ttk.Treeview(self.mcts_panel, columns=columns, show="headings",
+                                       height=4, selectmode="none")
+        for column, title, width in zip(columns, ("Row, col", "W", "N", "W/N"), (58, 40, 36, 48)):
+            self.mcts_table.heading(column, text=title)
+            self.mcts_table.column(column, width=width, minwidth=width, anchor="center")
+        self.mcts_table.tag_configure("chosen", background="#e9f1fe", foreground=BLUE)
+        self.mcts_table.grid(row=1, column=0, sticky="ew")
+        scrollbar = ttk.Scrollbar(self.mcts_panel, orient="vertical", command=self.mcts_table.yview)
+        scrollbar.grid(row=1, column=1, sticky="ns")
+        self.mcts_table.configure(yscrollcommand=scrollbar.set)
+
+    def _show_mcts_moves(self, moves, symbol=None, chosen_move=None):
+        self.mcts_title.configure(text=f"MCTS moves · {symbol}" if symbol else "MCTS moves")
+        self.mcts_table.delete(*self.mcts_table.get_children())
+        for stats in moves:
+            move = stats["move"]
+            row, col = self.game.to_rc(move)
+            self.mcts_table.insert(
+                "", "end", values=(f"{row + 1}, {col + 1}", f"{stats['W']:.1f}",
+                                   stats["N"], f"{stats['win_rate']:.3f}"),
+                tags=("chosen",) if move == chosen_move else (),
+            )
+        self.mcts_table.yview_moveto(0)
 
     def _add_option(self, panel, row, label, value, options):
         tk.Label(panel, text=label, background="white", foreground=MUTED,
@@ -209,6 +248,11 @@ class MatchView(tk.Frame):
         self.last_ai_move.set("No AI move yet")
         self.ai_time.set("—")
         self.ai_nodes.set("—")
+        self._show_mcts_moves([])
+        if any(algorithm == "MCTS" for algorithm, _ in self.ai_settings.values()):
+            self.mcts_panel.grid()
+        else:
+            self.mcts_panel.grid_remove()
         self._show_turn()
 
     def _human_move(self, move):
@@ -247,7 +291,7 @@ class MatchView(tk.Frame):
 
     def _finish_ai_turn(self, game, result):
         try:
-            move, elapsed_ms, nodes, error = result.get_nowait()
+            move, elapsed_ms, nodes, mcts_moves, error = result.get_nowait()
         except Empty:
             self.after(25, self._finish_ai_turn, game, result)
             return
@@ -266,6 +310,8 @@ class MatchView(tk.Frame):
             self.ai_time.set(f"{elapsed_ms:.1f} ms")
             count_label = "in tree" if algorithm == "MCTS" else "visited"
             self.ai_nodes.set(f"{nodes:,} {count_label}" if nodes is not None else "—")
+            if mcts_moves is not None:
+                self._show_mcts_moves(mcts_moves, symbol, move)
 
         self._show_turn()
 
