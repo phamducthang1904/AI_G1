@@ -40,18 +40,22 @@ def _make_agent(algorithm, difficulty, game):
     return MinimaxAgent(depth=depth, alpha_beta=alpha_beta, move_ordering=alpha_beta)
 
 
-def _choose_move(agent, position, result):
+def _choose_move(agent, position, result_queue):
+    """Tính nước đi trên bản sao và gửi kết quả cho luồng giao diện."""
     try:
         started = perf_counter()
         move = agent.choose_move(position)
         elapsed_ms = (perf_counter() - started) * 1000
         mcts_moves = agent.root_stats() if isinstance(agent, MCTSAgent) else None
-        result.put((move, elapsed_ms, agent.stats().get("nodes"), mcts_moves, None))
+        node_count = agent.stats().get("nodes")
+        result_queue.put((move, elapsed_ms, node_count, mcts_moves, None))
     except Exception as error:
-        result.put((None, None, None, None, error))
+        result_queue.put((None, None, None, None, error))
 
 
 class BoardView(tk.Canvas):
+    """Vẽ bàn cờ và chuyển vị trí click thành chỉ số ô."""
+
     cell_size = 48
     margin = 24
     board_top = 94
@@ -109,6 +113,8 @@ class BoardView(tk.Canvas):
 
 
 class MatchView(tk.Frame):
+    """Điều phối lượt chơi, cài đặt và số liệu của AI."""
+
     turn_delay = 220
 
     def __init__(self, parent):
@@ -207,10 +213,11 @@ class MatchView(tk.Frame):
         scrollbar.grid(row=1, column=1, sticky="ns")
         self.mcts_table.configure(yscrollcommand=scrollbar.set)
 
-    def _show_mcts_moves(self, moves, symbol=None, chosen_move=None):
+    def _show_mcts_moves(self, move_stats, symbol=None, chosen_move=None):
+        """Thay toàn bộ bảng bằng số liệu của lượt MCTS vừa xong."""
         self.mcts_title.configure(text=f"MCTS moves · {symbol}" if symbol else "MCTS moves")
         self.mcts_table.delete(*self.mcts_table.get_children())
-        for stats in moves:
+        for stats in move_stats:
             move = stats["move"]
             row, col = self.game.to_rc(move)
             self.mcts_table.insert(
@@ -235,6 +242,7 @@ class MatchView(tk.Frame):
             picker.configure(state="disabled" if human else "readonly")
 
     def new_game(self):
+        """Mở ván mới từ cấu hình đang chọn và xóa số liệu cũ."""
         if self.turn_timer is not None:
             self.after_cancel(self.turn_timer)
             self.turn_timer = None
@@ -284,34 +292,40 @@ class MatchView(tk.Frame):
         game = self.game
         algorithm, difficulty = self.ai_settings[game.current_player]
         agent = _make_agent(algorithm, difficulty, game)
-        result = SimpleQueue()
+        result_queue = SimpleQueue()
         self.search_running = True
-        Thread(target=_choose_move, args=(agent, game.copy(), result), daemon=True).start()
-        self._finish_ai_turn(game, result)
+        Thread(target=_choose_move, args=(agent, game.copy(), result_queue), daemon=True).start()
+        self._finish_ai_turn(game, result_queue)
 
-    def _finish_ai_turn(self, game, result):
+    def _finish_ai_turn(self, game_at_start, result_queue):
+        """Nhận nước đi đã tính và cập nhật đúng ván đang hiển thị."""
         try:
-            move, elapsed_ms, nodes, mcts_moves, error = result.get_nowait()
+            move, elapsed_ms, node_count, mcts_moves, error = result_queue.get_nowait()
         except Empty:
-            self.after(25, self._finish_ai_turn, game, result)
+            self.after(25, self._finish_ai_turn, game_at_start, result_queue)
             return
 
         self.search_running = False
-        # Ván có thể đã được thay thế trong lúc AI đang tính nước đi.
-        if game is self.game:
-            if error is not None or move not in game.legal_moves():
-                logging.error("AI move failed: %s", error if error is not None else move)
-                self.board.show(game, "AI move failed. Start a new game.")
-                return
-            symbol = self.board.symbols[game.current_player]
-            algorithm, _ = self.ai_settings[game.current_player]
-            game.play(move)
-            self.last_ai_move.set(f"{symbol} · {algorithm}")
-            self.ai_time.set(f"{elapsed_ms:.1f} ms")
-            count_label = "in tree" if algorithm == "MCTS" else "visited"
-            self.ai_nodes.set(f"{nodes:,} {count_label}" if nodes is not None else "—")
-            if mcts_moves is not None:
-                self._show_mcts_moves(mcts_moves, symbol, move)
+        if game_at_start is not self.game:
+            self._show_turn()
+            return
+
+        game = self.game
+        if error is not None or move not in game.legal_moves():
+            logging.error("AI move failed: %s", error if error is not None else move)
+            self.board.show(game, "AI move failed. Start a new game.")
+            return
+
+        player = game.current_player
+        symbol = self.board.symbols[player]
+        algorithm, _ = self.ai_settings[player]
+        game.play(move)
+        self.last_ai_move.set(f"{symbol} · {algorithm}")
+        self.ai_time.set(f"{elapsed_ms:.1f} ms")
+        count_label = "in tree" if algorithm == "MCTS" else "visited"
+        self.ai_nodes.set(f"{node_count:,} {count_label}" if node_count is not None else "—")
+        if mcts_moves is not None:
+            self._show_mcts_moves(mcts_moves, symbol, move)
 
         self._show_turn()
 
