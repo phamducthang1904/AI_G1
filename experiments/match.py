@@ -13,7 +13,7 @@ import csv
 import os
 import time
 from concurrent.futures import ProcessPoolExecutor
-
+from src.agents.mcts.rollout import random_rollout, heuristic_rollout, epsilon_greedy_rollout
 from src.agents.mcts.mcts import MCTSAgent
 from src.agents.mcts.uct_variants import UCTVariantAgent
 from src.agents.minimax import MinimaxAgent
@@ -22,7 +22,8 @@ from src.game.board import Game
 
 REFERENCE = ("mcts", 1.4, 1000, "N")      # đối thủ chuẩn để so các cấu hình với nhau
 
-
+def _eps_greedy_rollout(game, rng):
+    return epsilon_greedy_rollout(game, rng, epsilon=0.2)
 def make_agent(spec, seed):
     kind = spec[0]
     if kind == "random":
@@ -35,6 +36,22 @@ def make_agent(spec, seed):
         return UCTVariantAgent(variant, iterations=iterations, c=c, seed=seed)
     if kind == "ab":
         return MinimaxAgent(depth=spec[1], alpha_beta=True, move_ordering=True)
+    if kind == "mcts_rollout":
+            _, policy_name, c, iterations, select_by = spec
+            policies = {
+                "random": random_rollout,
+                "heuristic": heuristic_rollout,
+                "eps_greedy": _eps_greedy_rollout,
+            }
+            agent = MCTSAgent(
+                iterations=iterations,
+                c=c,
+                select_by=select_by,
+                rollout_policy=policies[policy_name],
+                seed=seed,
+            )
+            agent.name = f"mcts_{policy_name}(c={c},it={iterations})"
+            return agent
     raise ValueError(f"spec không hợp lệ: {spec}")
 
 
