@@ -92,10 +92,10 @@ def epsilon_greedy_rollout(game, rng, epsilon=0.2):
         else:
             me = g.current_player
             opponent = 3 - me
-            chosen = (
-                _find_winning_move(g, me, legal_moves)
-                or _find_winning_move(g, opponent, legal_moves)
-                or rng.choice(_get_neighbor_moves(g, legal_moves, radius=1))
-            )
+            chosen = _find_winning_move(g, me, legal_moves)
+            if chosen is None:
+                chosen = _find_winning_move(g, opponent, legal_moves)
+            if chosen is None:
+                chosen = rng.choice(_get_neighbor_moves(g, legal_moves, radius=1))
         g.play(chosen)
     return g.winner()

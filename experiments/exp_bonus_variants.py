@@ -3,9 +3,8 @@
 Chạy bằng python -m experiments.exp_bonus_variants [--workers 4].
 """
 import argparse
-from pathlib import Path
 
-from experiments.match import REFERENCE, add_common_args, run_games, summarize, write_csv
+from experiments.match import REFERENCE, add_common_args, run_games, save_match
 from src import config
 from src.agents.mcts.uct_variants import VARIANTS
 
@@ -32,17 +31,13 @@ def run(n_games=None, workers=1, quick=False):
         for variant in VARIANTS:
             challenger = ("uct_variant", variant, c, iterations)
             games = run_games(challenger, standard, n_games, size, win_len, config.SEED, workers)
-            summary = summarize(games)
-            del summary["ms_per_move"]
-            results.append({"board": board, "win_len": win_len, "variant": variant,
-                            "c": c, "iterations": iterations, "seed": config.SEED, **summary})
+            summary = save_match(config.output_dir("csv", quick), "uct_variants",
+                                 {"board": board, "variant": variant, "c": c,
+                                  "iterations": iterations}, games)
+            results.append(summary)
             print(f"{board:<8} {variant:<12} {summary['wins']:>5} {summary['draws']:>5} "
                   f"{summary['losses']:>6} {summary['score']:>7.3f}", flush=True)
 
-    if not quick:
-        path = Path(config.RESULTS_CSV_DIR) / "uct_variants.csv"
-        write_csv(path, results)
-        print(f"\nCSV: {path}")
     return results
 
 

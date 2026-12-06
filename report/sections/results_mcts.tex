@@ -1,85 +1,33 @@
-% [B] Results, subsection "MCTS-UCT". Tables in report/tables/ are generated from results/csv by
-%   python -m experiments.make_report_tables
-% Include in main.tex with:  \input{sections/results_mcts}
-\subsection{MCTS-UCT}
+\subsection{Finite search and a no-loss guarantee}
 \label{sec:results-mcts}
+\resulttable{tab:correctness}{Plain UCT on three-by-three. Each entry gives W/D/L in 50 games.}{correctness}
+Against optimal alpha-beta, plain UCT lost 14 games at 100 iterations and seven at 500 (Table~\ref{tab:correctness}). The 1000-iteration sample contained 50 draws. Increasing the budget to 2000 still produced one loss under a different set of seeds. In a separate replay, X used the same optimal opponent and O used plain UCT at 1000 iterations with random seed 8. The game went $0,6,1,2,4,8,7$. After X opened in corner 0, centre 4 was O's only drawing reply. The one-ply tactical option could not recognize the error at that point because neither side yet had a winning threat.
 
-All MCTS agents use random rollouts and the final move is the most visited root move unless stated
-otherwise. A result $W/D/L$ counts wins, draws and losses of the agent under test; the \emph{score} is
-$(W+0.5D)/\text{games}$. Games alternate the first player.
+\resulttable{tab:proof}{Distinct states reachable under the exact root filter against all legal replies. Terminal columns count board states.}{guarded}
+For the hybrid, we traversed the graph from an empty board, exploring every minimax-optimal move for the guarded player and every legal move for the opponent. Identical boards were counted once per seat. Table~\ref{tab:proof} contains zero losing terminals for either seat. This exhaustive result covers all choices made by MCTS within the allowed set. In additional 50-game matches at 100 iterations, the hybrid recorded \GuardAgainstAB{} against optimal alpha-beta and \GuardAgainstRandom{} against the uniform random player. Only the three-by-three game was solved exactly.
 
-\paragraph{No defeat on $3{\times}3$.}
-Table~\ref{tab:correctness} reports $50$ games per row of MCTS ($c=1.4$) against an optimal Alpha-Beta
-player (full-depth search) and against a random player. MCTS lost no game to the optimal player with $1000$ and
-$5000$ iterations and lost one game with $2000$ iterations; with fewer iterations it lost $14$ games
-($100$ iterations) and $7$ games ($500$ iterations). Every loss occurred when MCTS moved second. Against the
-random player MCTS lost only at $100$ iterations ($3$ games, also as second player). The claim
-``MCTS never loses at Tic-Tac-Toe'' is therefore supported empirically from about $1000$ iterations, not for
-very small budgets, and it is a statement about $3{\times}3$, which is a solved draw: for the $9{\times}9$,
-$5$-in-a-row board there is no optimal opponent against which it could be verified.
-
-\begin{table}[t]
-  \centering
-  \caption{MCTS-UCT on $3{\times}3$: wins/draws/losses of MCTS in 50 games per row ($c=1.4$).}
-  \label{tab:correctness}
-  \input{tables/correctness}
-\end{table}
-
-\paragraph{Effect of $c$.}
-For $c\in\{0.5,1.0,1.4,2.0\}$ and $100$--$5000$ iterations, each setting played a fixed reference agent
-(MCTS, $c=1.4$, $1000$ iterations). Figure~\ref{fig:c-3x3} and Table~\ref{tab:c-score-3x3} show the results on
-$3{\times}3$ (50 games per cell): from $500$ iterations on all four values of $c$ are
-indistinguishable from the reference (scores $0.48$--$0.51$, nearly all games drawn), because $3{\times}3$
-is too small for exploration to matter once the tree covers the game. Differences appear only at
-$100$ iterations, where smaller $c$ is better ($0.38$ for $c=0.5$ against $0.32$ for $c=2.0$): with so few
-iterations extra exploration spends visits on moves that are not worth refining.
-
-\begin{figure}[t]
-  \centering
-  \includegraphics[width=\columnwidth]{../results/figures/mcts_c_3x3.png}
-  \caption{Score against the reference MCTS ($c=1.4$, 1000 iterations) on $3{\times}3$, one curve per $c$.}
-  \label{fig:c-3x3}
+\subsection{Exploration and budget}
+\resulttable{tab:csmall}{Three-by-three W/D/L against a fixed 1000-iteration reference. Columns give challenger budgets.}{c_wdl_3x3}
+\resulttable{tab:clarge}{Five-in-a-row W/D/L against the same reference.}{c_wdl_9x9}
+\begin{figure}[!htbp]\centering
+\includegraphics[width=.94\columnwidth]{../results/figures/mcts_c_3x3.png}
+\caption{Three-by-three win rate, shown on a smaller vertical scale. At 5000 iterations every game was drawn.}\label{fig:csmall}
 \end{figure}
-
-\begin{table}[t]
-  \centering
-  \caption{Score on $3{\times}3$ by $c$ (rows) and iterations (columns); $0.5$ means equal to the reference.}
-  \label{tab:c-score-3x3}
-  \input{tables/c_score_3x3}
-\end{table}
-
-On the main board ($9{\times}9$, five in a row) the picture is richer because draws are impossible in
-practice and the choice of $c$ interacts with the budget (Figure~\ref{fig:c-9x9}, Table~\ref{tab:c-wdl-9x9}).
-Scores rise with the number of iterations for every $c$, as expected when the reference is fixed at $1000$.
-% TODO(B): after the full run (50 games per cell, 5 iteration values) re-read Table c_wdl_9x9 and
-% replace this paragraph with the observed ranking of c at each budget; do not claim a best c before then.
-The number of games per cell in the table below is \input{tables/c_games_9x9}.
-
-\begin{figure}[t]
-  \centering
-  \includegraphics[width=\columnwidth]{../results/figures/mcts_c_9x9.png}
-  \caption{Score against the reference MCTS on $9{\times}9$, five in a row, one curve per $c$.}
-  \label{fig:c-9x9}
+\begin{figure}[!htbp]\centering
+\includegraphics[width=.94\columnwidth]{../results/figures/mcts_c_9x9.png}
+\caption{Five-in-a-row win rate. All challengers face the same reference budget at every point.}\label{fig:clarge}
 \end{figure}
+On three-by-three a low win rate can describe two very different players. At $c=2.0$ the 100-iteration challenger won no games and lost 15. At 5000 iterations it again won no games, but drew all 50 (Table~\ref{tab:csmall}). Figure~\ref{fig:csmall} therefore needs the outcome counts alongside it.
 
-\begin{table}[t]
-  \centering
-  \caption{Wins/draws/losses on $9{\times}9$ by $c$ (rows) and iterations (columns) against the reference.}
-  \label{tab:c-wdl-9x9}
-  \input{tables/c_wdl_9x9}
-\end{table}
+On nine-by-nine, none of the 1000 games in the sweep were drawn. At 100 iterations the challengers won at most twice against the reference. At equal budgets of 1000 iterations, the win counts for increasing $c$ were 34, 32, 22 and 25. At 5000 they reached 50, 46, 47 and 45 (Table~\ref{tab:clarge}). Smaller exploration bonuses generally worked well at the larger budgets in this sample. At 500 iterations $c=1.0$ had the highest observed win count. Because the opponent stayed at 1000 iterations, the upward curves in Figure~\ref{fig:clarge} measure an increasing resource advantage as well as the choice of $c$.
 
-\paragraph{Root statistics.}
-Table~\ref{tab:root} lists $W$, $N$ and $W/N$ of the root children for a $3{\times}3$ position in which
-the opponent threatens a diagonal and cell $8$ is the only move that does not lose. With $20$ iterations only
-five moves have been tried, with visit counts $5,5,4,3,3$; with $1000$ iterations cell $8$ received $801$
-visits ($W/N=0.61$) while every other move received between $41$ and $55$ visits and has $W/N\le 0.24$:
-visits concentrate on the best move as the UCT analysis predicts.
+\subsection{Simulation policy}
+\resulttable{tab:rollsmall}{Three-by-three rollout matches. H is heuristic, $\epsilon$ is the mixed policy and R is random rollout. The last two columns are mean time ratios against R.}{rollout_3x3}
+\resulttable{tab:rolllarge}{Nine-by-nine rollout matches at equal budgets, with the same timing ratios.}{rollout_9x9}
+On three-by-three the heuristic recorded 13 wins and five losses at budget 100. At budgets 1000 and 2000 every match for both policies ended in a draw. On nine-by-nine the heuristic won 41/50 games at budgets 100 and 500, 37/50 at 1000 and 32/50 at 2000. The mixed policy reached its largest observed win count, 40/50, at 1000. The relative strength of these rules thus depended on the budget. Because each challenger played a random-rollout opponent, their win counts alone cannot establish the outcome of a direct match between the two challengers.
 
-\begin{table}[t]
-  \centering
-  \caption{Root statistics of MCTS ($c=1.4$) after 20 iterations (left) and 1000 iterations (right).}
-  \label{tab:root}
-  \begin{minipage}[t]{0.48\columnwidth}\centering\input{tables/root_stats_20}\end{minipage}\hfill
-  \begin{minipage}[t]{0.48\columnwidth}\centering\input{tables/root_stats_1000}\end{minipage}
-\end{table}
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\columnwidth]{../results/figures/rollout_comparison_9x9.png}
+\caption{Matched-budget search on nine-by-nine. Left: challenger score against the random-rollout policy. Right: elapsed milliseconds per challenger move.}\label{fig:rollout}
+\end{figure}
+The heuristic checks moves for both sides on each simulation turn. In Table~\ref{tab:rolllarge} its mean time per move is higher than the random policy's at every budget. Figure~\ref{fig:rollout} gives the absolute cost for each challenger. An equal simulation count controls search effort in iterations while allowing elapsed time to differ.

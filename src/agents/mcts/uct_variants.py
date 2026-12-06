@@ -25,10 +25,6 @@ def uct_no_ln(child, parent_N, c):
     return child.win_rate() + c * math.sqrt(parent_N / child.N)
 
 
-def ucb1_tuned(child, parent_N, c):            # [B] cải tiến
-    raise NotImplementedError
-
-
 def uct_decaying_c(child, parent_N, c, t, T):
     """Giảm c tuyến tính theo chỉ số vòng t, từ 0 đến T - 1."""
     current_c = c * (1 - t / max(T - 1, 1))
