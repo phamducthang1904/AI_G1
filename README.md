@@ -50,6 +50,30 @@ game.play(40)
 - `copy()` tạo bàn độc lập để AI thử nước. `winner()` trả về quân thắng hoặc `None`. `is_draw()` và `is_terminal()` kiểm tra kết thúc.
 - `result_for(player)` trả về `1.0` (thắng), `0.5` (hòa) hoặc `0.0` (thua) sau khi ván kết thúc.
 
+## Bonus Cờ cá ngựa
+
+Chạy từ thư mục gốc `python -m src.horse_race.app`. Chọn người chơi hoặc AI cho hai bên Đỏ
+và Xanh dương, sau đó bấm **Ván mới**. Bàn hiển thị đủ bốn màu, hai góc còn lại để trống.
+Đến lượt, gieo xúc xắc rồi bấm ngựa có viền vàng trên bàn hoặc dùng nút **Ngựa 1–4**.
+
+Bản này dùng một xúc xắc. Gieo 1 hoặc 6 được xuất ngựa. Ngựa trên đường đi đúng số bước,
+bị quân đứng giữa cản và có thể đá đối thủ khi dừng đúng ô. Gieo 6 và đi được thì được gieo
+tiếp. Nếu hết nước hợp lệ thì chuyển bên. Sau một vòng, ngựa tiến vào làn đích bằng số bước
+chính xác. Đủ bốn ngựa ở các ô đích 3–6 thì thắng. Ván hòa sau 500 lượt gieo nếu chưa có bên thắng.
+
+| File | Nội dung |
+|---|---|
+| `src/horse_race/rules.py` | Trạng thái, gieo xúc xắc, nước hợp lệ và kết quả ván. |
+| `src/horse_race/search.py` | Minimax mở rộng (Expectiminimax), Alpha-Beta với cận ở nút xác suất và hàm lượng giá. |
+| `src/horse_race/mcts.py` | MCTS-UCT lấy mẫu mặt xúc xắc, có rollout ngẫu nhiên hoặc ưu tiên nước lợi. |
+| `src/horse_race/app.py`, `board_view.py` | Giao diện Tkinter, điều phối lượt và số liệu AI. |
+
+Minimax và Alpha-Beta dùng cùng hàm lượng giá. Mỗi mặt xúc xắc có xác suất 1/6.
+MCTS-UCT dùng UCT tại nút chọn ngựa và lấy mẫu đều tại nút gieo. Mỗi rollout chạy tối đa
+32 lượt gieo tiếp theo rồi dùng hàm lượng giá nếu ván còn tiếp. Ba mức AI tương ứng
+độ sâu 1/2/3 hoặc 60/180/450 vòng mô phỏng. Giao diện hiển thị thời gian tính, số nút,
+và số vòng mô phỏng hoặc số lần cắt tỉa nếu có.
+
 ## Phân công
 
 | Thành viên | Phần chính |
