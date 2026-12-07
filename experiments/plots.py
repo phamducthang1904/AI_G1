@@ -7,7 +7,7 @@ def plot_winrate_vs_iterations(csv_path, out_path):
     """Tỷ lệ thắng theo số iteration, mỗi giá trị c một đường."""
     df = pd.read_csv(csv_path)
     group_col = "c" if "c" in df.columns else "policy"
-    y_col = "score" if "score" in df.columns else "win_rate"
+    y_col = "win_rate"
 
     plt.figure(figsize=(7, 4.5), dpi=300)
     for val, grp in df.groupby(group_col):
@@ -15,7 +15,7 @@ def plot_winrate_vs_iterations(csv_path, out_path):
         plt.plot(grp["iterations"], grp[y_col], marker="o", linewidth=2, label=f"{group_col}={val}")
 
     plt.xlabel("Số vòng lặp (Iterations)")
-    plt.ylabel("Tỷ lệ điểm (Score / Win Rate)")
+    plt.ylabel("Tỷ lệ thắng")
     plt.title("Tỷ lệ thắng theo số Iterations")
     plt.ylim(0, 1.05)
     plt.grid(True, linestyle="--", alpha=0.5)
@@ -61,17 +61,17 @@ def plot_rollout_comparison(csv_path="results/csv/rollout_comparison.csv", out_d
             ax1.plot(p_df["iterations"], p_df["score"], marker="o", linewidth=2, label=policy)
             ax2.plot(p_df["iterations"], p_df["ms_per_move"], marker="s", linewidth=2, label=policy)
 
-        ax1.axhline(0.5, color="gray", linestyle=":", label="random (baseline)")
-        ax1.set_title(f"Bàn {board_name} - Điểm số vs Random")
-        ax1.set_xlabel("Iterations")
-        ax1.set_ylabel("Điểm trung bình (Score)")
+        ax1.axhline(0.5, color="gray", linestyle=":", label="equal score")
+        ax1.set_title(f"{tag}: score vs. random rollouts")
+        ax1.set_xlabel("Iterations per move")
+        ax1.set_ylabel("Score per game")
         ax1.set_ylim(0, 1.05)
         ax1.grid(True, linestyle="--", alpha=0.5)
         ax1.legend()
 
-        ax2.set_title(f"Bàn {board_name} - Thời gian mỗi nước")
-        ax2.set_xlabel("Iterations")
-        ax2.set_ylabel("Thời gian (ms/nước)")
+        ax2.set_title(f"{tag}: search time")
+        ax2.set_xlabel("Iterations per move")
+        ax2.set_ylabel("Challenger time (ms/move)")
         ax2.grid(True, linestyle="--", alpha=0.5)
         ax2.legend()
 

@@ -18,41 +18,13 @@ from collections import Counter
 from src import config
 from src.agents.mcts.mcts import MCTSAgent
 from src.game.board import Game
-from experiments.match import add_common_args, run_games, summarize, write_csv
+from src.agents.solved_3x3 import optimal_moves
+from experiments.match import add_common_args, run_games, save_match, write_csv
 
 LOW_ITERS = [10, 20, 50, 100, 500, 1000]
 
 
 # ---------- Giải chính xác 3x3 để biết nước tối ưu ----------
-def _value(game, memo):
-    """Giá trị của thế cho người sắp đi: +1 thắng, 0 hòa, -1 thua (cả hai chơi tối ưu)."""
-    key = tuple(game.board)
-    if key in memo:
-        return memo[key]
-    best = -1
-    for mv in game.legal_moves():
-        h = game.copy()
-        h.play(mv)
-        v = 1 if h.winner() is not None else (0 if h.is_terminal() else -_value(h, memo))
-        best = max(best, v)
-        if best == 1:
-            break
-    memo[key] = best
-    return best
-
-
-def optimal_moves(game, memo=None):
-    """Tập các nước tối ưu (giá trị bằng giá trị tốt nhất) của thế 3x3 chưa kết thúc."""
-    memo = {} if memo is None else memo
-    vals = {}
-    for mv in game.legal_moves():
-        h = game.copy()
-        h.play(mv)
-        vals[mv] = 1 if h.winner() is not None else (0 if h.is_terminal() else -_value(h, memo))
-    best = max(vals.values())
-    return {mv for mv, v in vals.items() if v == best}
-
-
 def random_positions(n, seed):
     """n thế 3x3 chưa kết thúc, đi ngẫu nhiên 2-5 nước (đa dạng, có thế buộc phải chặn/thắng ngay)."""
     rng, out = random.Random(seed), []
@@ -101,7 +73,7 @@ def quality(n_positions, n_seeds, iterations, c=1.4):
 
 
 # ---------- Phần 2 ----------
-def head_to_head(n_games, iterations_by_board, workers, c=1.4):
+def head_to_head(n_games, iterations_by_board, workers, directory, c=1.4):
     rows = []
     boards = {"3x3": (config.SMALL_SIZE, config.SMALL_WIN),
               f"{config.MAIN_SIZE}x{config.MAIN_SIZE} ({config.MAIN_WIN} quân)": (config.MAIN_SIZE, config.MAIN_WIN)}
@@ -109,7 +81,7 @@ def head_to_head(n_games, iterations_by_board, workers, c=1.4):
         for k, it in enumerate(its):
             res = run_games(("mcts", c, it, "N"), ("mcts", c, it, "W/N"), n_games, size, win,
                             config.SEED + 7 * k, workers)
-            s = summarize(res)
+            s = save_match(directory, "mcts_n_vs_wn_match", {"board": label, "iterations": it}, res)
             rows.append({"board": label, "iterations": it, **s})
             print(f"{label:<16} it={it:>5} | N thắng {s['wins']:>3}  hòa {s['draws']:>3}  W/N thắng {s['losses']:>3}"
                   f"  (điểm của N = {s['score']:.3f})", flush=True)
@@ -141,17 +113,16 @@ def run(n_games=None, workers=1, quick=False):
     n_games = n_games or (6 if quick else config.N_GAMES)
     print("=== 1. Chất lượng nước đi trên 3x3 (cùng cây, hai cách chọn) ===")
     q = quality(10 if quick else 40, 10 if quick else 50, [10, 50, 500] if quick else LOW_ITERS)
-    write_csv(os.path.join(config.RESULTS_CSV_DIR, "mcts_n_vs_wn_quality.csv"), q)
+    write_csv(os.path.join(config.output_dir('csv', quick), "mcts_n_vs_wn_quality.csv"), q)
     print("\n=== 2. Đấu trực tiếp MCTS-N với MCTS-W/N ===")
-    h = head_to_head(n_games, ([20, 100] if quick else [20, 100, 1000], [20, 100] if quick else [20, 100, 500]), workers)
-    write_csv(os.path.join(config.RESULTS_CSV_DIR, "mcts_n_vs_wn_match.csv"), h)
+    head_to_head(n_games, ([20, 100] if quick else [20, 100, 1000], [20, 100] if quick else [20, 100, 500]), workers, config.output_dir('csv', quick))
     print("\n=== 3. Bảng W, N, W/N tại nút gốc ===")
     r = root_table([20, 1000])
-    write_csv(os.path.join(config.RESULTS_CSV_DIR, "mcts_root_stats.csv"), r)
+    write_csv(os.path.join(config.output_dir('csv', quick), "mcts_root_stats.csv"), r)
     try:
         from experiments.plots_mcts import plot_n_vs_wn
-        print("Đã vẽ:", plot_n_vs_wn(os.path.join(config.RESULTS_CSV_DIR, "mcts_n_vs_wn_quality.csv"),
-                                     os.path.join(config.RESULTS_FIG_DIR, "mcts_n_vs_wn.png")))
+        print("Đã vẽ:", plot_n_vs_wn(os.path.join(config.output_dir('csv', quick), "mcts_n_vs_wn_quality.csv"),
+                                     os.path.join(config.output_dir('figures', quick), "mcts_n_vs_wn.png")))
     except ImportError:
         print("Chưa cài matplotlib/pandas nên bỏ qua bước vẽ đồ thị.")
 

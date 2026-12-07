@@ -1,53 +1,67 @@
 \documentclass[conference]{IEEEtran}
-\usepackage{graphicx,amsmath,booktabs}
+\usepackage{amsmath,booktabs,graphicx,iftex}
+\ifPDFTeX
+  \usepackage[T5,T1]{fontenc}
+  \newcommand{\authorfont}{\fontencoding{T5}\selectfont}
+\else
+  \usepackage{fontspec}
+  \IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{\setmainfont{TeX Gyre Termes}}
+  \newcommand{\authorfont}{\normalfont}
+\fi
+\input{tables/metrics}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\intextsep}{8pt plus 2pt minus 2pt}
+\setlength{\floatsep}{8pt plus 2pt minus 2pt}
+\newcommand{\resulttable}[3]{\begin{table}[!htbp]\centering\caption{#2}\label{#1}%
+  \footnotesize\setlength{\tabcolsep}{3pt}\input{tables/#3}\end{table}}
 \begin{document}
-\title{Tic-Tac-Toe 5-in-a-Row: Minimax, Alpha-Beta and MCTS-UCT}
-\author{\IEEEauthorblockN{Member A, Member B, Member C}}
+\title{Adversarial Search in Five-in-a-Row\\and Vietnamese Horse Race}
+\author{\IEEEauthorblockN{{\authorfont Phạm Đức Thắng (25020401), Ngô Thế Tuấn, Phạm Phương Linh}}
+\IEEEauthorblockA{Group 1, Artificial Intelligence Course Project}}
 \maketitle
-
-\begin{abstract}   % <= 200 words, with key numbers
+\begin{abstract}
+We compare minimax and Monte Carlo tree search (MCTS) on three-in-a-row, five-in-a-row and a two-player Vietnamese Horse Race game with dice. Across \TotalGames{} placement games we vary exploration, search budget, final-move selection and rollout policy. On the nine-by-nine board, tactical rollouts win 41 of 50 games against random rollouts at 100 iterations per move. On the solved three-by-three board, plain MCTS can lose, while an exact minimax filter rules out every reachable loss from either seat. In \HorseGames{} additional horse races, depth-two expectiminimax wins \HorseSearchWins{} of 50 games against uniform play, and guided rollouts win \HorseGuidedWins{} of 50 against random rollouts at equal search budgets. Modeling the die explicitly lets us measure how much each policy contributes when players control the move and chance determines which moves are available.
 \end{abstract}
 
 \section{Introduction}
-\section{Problem Formulation}   % state, actions, terminal condition, research questions
-\section{Methods}
-\subsection{Minimax and Alpha-Beta}
-\subsection{MCTS with UCT}
-\subsection{Rollout Policies}
-\section{Experimental Setup}
+A single threat may decide a five-in-a-row game on the next turn, yet an empty nine-by-nine board offers 81 first moves. Minimax looks for a strong response from the opponent. MCTS spends a finite budget sampling continuations and refining the estimates of moves that look promising \cite{Browne2012}. A small board lets us compare those estimates with ground truth before studying the larger game.
+
+We ask four questions. (1) How much work does alpha-beta pruning save on the same positions? (2) How does exploration interact with budget, and under what conditions can an agent guarantee a draw or better? (3) How well do visit counts and empirical reward rank the final move? (4) How much strength and computation do tactical rollouts and modified exploration terms add?
+
+The bonus application asks a related question. In a race decided jointly by moves and dice, how often does lookahead beat uniform play, and does a progress-guided rollout improve UCT at a fixed budget? Section~\ref{sec:horse} tests both questions in a playable two-person game.
+
+\section{Game and methods}
+A state consists of a square board, the side to move and the last placement. X moves first. Each action occupies an empty cell; cells are numbered from zero in row-major order. A player wins on forming a contiguous horizontal, vertical or diagonal line of at least $k$ stones. A full board without a winning line is a draw. We use $(n,k)=(3,3)$ for exact checks and $(9,5)$ for the main game. Previously played stones remain on the board, so checking lines through the last placement suffices to detect a win.
+
+\subsection{Minimax and alpha-beta}
+Terminal values from the root player's perspective are $+1$, $0$ and $-1$. Interior nodes take the maximum on that player's turn and the minimum on the opponent's turn. Alpha-beta tracks the best alternatives available to each side. Once the lower bound reaches the upper bound, remaining siblings cannot change the ancestor's decision. Move ordering affects how early these cutoffs occur.
+
+On the large board we evaluate each window of length five in all four directions. Windows containing both players contribute zero. An uncontested window with two, three or four stones contributes 1, 4 or 16 for its owner; opponent contributions are subtracted. We map the sum $s$ to $s/(|s|+1)$ so that a terminal win outranks any estimated advantage. Our fixed-position comparison uses identical move ordering. The optimal small-board opponent searches to termination with alpha-beta and heuristic move ordering.
+
+\input{sections/uct_theory}
+\input{sections/setup}
 \section{Results}
-\subsection{Minimax vs Alpha-Beta}
-We measured the number of search nodes visited when selecting one move from
-each of two positions with four moves already played. For each position,
-Minimax and Alpha-Beta searched to the same depth and tried moves in the same
-order. On the $3 \times 3$ board, both searched to the end of the game. On the
-$9 \times 9$ board, both used a depth limit of two moves and the same heuristic
-to evaluate nonterminal positions at that limit.
+\subsection{Deterministic search}
+\resulttable{tab:minimax}{Visited descendant nodes at equal search depth.}{minimax}
+Table~\ref{tab:minimax} compares the same four-move opening for both algorithms on each board. The small-board search was exhaustive; the large-board search looked ahead two plies. Alpha-beta saved 97 and 3395 nodes respectively. These measurements concern two fixed positions. The gain depends on where cutoffs occur and on the ordering of the remaining moves.
+\input{sections/results_mcts}
+\input{sections/discussion_n_vs_wn}
+\input{sections/uct_improvements}
+\section{Discussion}
+The parameter sweep and the matched-budget experiments answer different questions. Increasing one agent's budget against a fixed reference measures how additional computation changes the contest. Increasing both budgets together measures how the relative advantages of two policies evolve. The decline in the heuristic policy's advantage at larger matched budgets can coexist with improvement across budgets in the fixed-reference sweep.
 
-\begin{table}[htbp]
-\caption{Search nodes visited by Minimax and Alpha-Beta}
-\label{tab:minimax-vs-alphabeta}
-\centering
-\begin{tabular}{l l r r r}
-\toprule
-Board & Depth & Minimax & Alpha-Beta & Reduction \\
-\midrule
-$3 \times 3$ & Full & 156 & 59 & 62.2\% \\
-$9 \times 9$ & 2 moves & 5,929 & 2,534 & 57.3\% \\
-\bottomrule
-\end{tabular}
-\end{table}
+A rollout policy changes the distribution of terminal outcomes that estimate a leaf's value. Tactical rollouts can reduce implausible blunders, but require additional work and may favor local moves. A learned value network offers a related way to estimate expected outcomes directly from a position. AlphaGo combined a learned value function with fast rollouts \cite{Silver2016}. Our agents use hand-written simulation policies.
 
-As shown in Table~\ref{tab:minimax-vs-alphabeta}, Alpha-Beta visited 97 fewer
-nodes on the $3 \times 3$ board and 3,395 fewer on the $9 \times 9$ board.
-Pruning skips branches once their bounds show that they cannot improve the
-current choice. The size of the reduction depends on the position and the
-order in which moves are tried.
+With 50 games per setting, one win changes the observed win rate by two percentage points. For example, a Wilson 95\% interval for 41 wins in 50 games is approximately $[0.69,0.90]$ under independent Bernoulli trials. This is a descriptive interval. Players alternate seats, some comparisons share seeds, and repeated searches on the same position form a cluster. Small differences across many settings require independent replication. Elapsed times include scheduling under load. A fixed-time tournament, additional openings and stronger large-board opponents would test how far these findings generalize.
 
-\subsection{MCTS-UCT}           % figure by c, tables of W, N, W/N, win/draw/loss
-\subsection{Rollout comparison}
-\section{Discussion}            % answer each RQ, N vs W/N analysis, limitations
+\input{sections/horse_race}
 \section{Conclusion}
-% \begin{thebibliography}{1}
-% \end{thebibliography}
+Pruning reduced the work of minimax in both measured positions. On five-in-a-row, exploration, computation and simulation policy all affected results. In the solved game, finite-budget MCTS could still choose a losing reply after a large search. Exact root filtering establishes a no-loss property for three-by-three while preserving the unfiltered agent for studying UCT.
+
+In Horse Race, accounting for all six die outcomes made shallow search competitive against uniform play. Guiding sampled continuations by horse progress also improved the observed win rate at equal iteration budgets, with a measurable cost in decision time.
+
+\begin{thebibliography}{5}
+\input{sections/refs_B}
+\bibitem{Silver2016} D. Silver \emph{et al.}, “Mastering the game of Go with deep neural networks and tree search,” \emph{Nature}, vol. 529, pp. 484--489, 2016, doi: 10.1038/nature16961.
+\end{thebibliography}
 \end{document}

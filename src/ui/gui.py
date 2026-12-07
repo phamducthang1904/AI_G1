@@ -7,7 +7,7 @@ from time import perf_counter
 import tkinter as tk
 from tkinter import ttk
 
-from src.agents.mcts.mcts import MCTSAgent
+from src.agents.mcts.mcts import GuardedMCTSAgent, MCTSAgent
 from src.agents.minimax import MinimaxAgent
 from src.config import MAIN_SIZE, MAIN_WIN
 from src.game.board import Game
@@ -25,12 +25,14 @@ AI_VS_AI = "AI vs AI"
 ALGORITHMS = ("Minimax", "Alpha-Beta", "MCTS")
 DIFFICULTIES = ("Easy", "Normal", "Hard")
 MAX_OPEN_CELLS_AT_DEPTH_THREE = 24
+BOARD_OPTIONS = ("9x9 · five in a row", "3x3 · standard", "3x3 · minimax-guarded MCTS")
 
 
-def _make_agent(algorithm, difficulty, game):
+def _make_agent(algorithm, difficulty, game, tactical=False, guarded=False):
     level = DIFFICULTIES.index(difficulty)
     if algorithm == "MCTS":
-        return MCTSAgent(iterations=(100, 500, 1000)[level])
+        cls = GuardedMCTSAgent if guarded else MCTSAgent
+        return cls(iterations=(100, 500, 1000)[level], tactical=tactical)
 
     depth = level + 1
     # Giữ lượt Hard trên bàn lớn trong thời gian phù hợp cho demo.
@@ -56,7 +58,7 @@ def _choose_move(agent, position, result_queue):
 class BoardView(tk.Canvas):
     """Vẽ bàn cờ và chuyển vị trí click thành chỉ số ô."""
 
-    cell_size = 48
+    board_width = 432
     margin = 24
     board_top = 94
     symbols = {1: "X", 2: "O"}
@@ -64,6 +66,7 @@ class BoardView(tk.Canvas):
     def __init__(self, parent, game, on_move):
         self.game = game
         self.on_move = on_move
+        self.cell_size = self.board_width // game.size
         self.board_size = game.size * self.cell_size
         super().__init__(
             parent,
@@ -85,6 +88,8 @@ class BoardView(tk.Canvas):
 
     def show(self, game, status):
         self.game = game
+        self.cell_size = self.board_width // game.size
+        self.board_size = game.size * self.cell_size
         self.delete("all")
         self.create_text(
             self.margin, 22, anchor="nw", text=f"{game.win_len} in a row to win",
@@ -107,7 +112,7 @@ class BoardView(tk.Canvas):
             if player != game.EMPTY:
                 self.create_text(
                     x + self.cell_size / 2, y + self.cell_size / 2,
-                    text=self.symbols[player], font=("Segoe UI", 24, "bold"),
+                    text=self.symbols[player], font=("Segoe UI", min(54, self.cell_size // 2), "bold"),
                     fill=BLUE if player == 1 else ORANGE,
                 )
 
@@ -128,6 +133,8 @@ class MatchView(tk.Frame):
             1: tk.StringVar(self, "Easy"),
             2: tk.StringVar(self, "Normal"),
         }
+        self.tactical = tk.BooleanVar(self, False)
+        self.board_option = tk.StringVar(self, BOARD_OPTIONS[0])
         self.last_ai_move = tk.StringVar(self)
         self.ai_time = tk.StringVar(self)
         self.ai_nodes = tk.StringVar(self)
@@ -168,12 +175,15 @@ class MatchView(tk.Frame):
         tk.Label(panel, text="Match settings", background="white", foreground=TEXT,
                  font=("Segoe UI", 14, "bold")).grid(row=0, column=0, sticky="w")
 
-        mode_picker = self._add_option(panel, 1, "Play mode", self.mode, (HUMAN_VS_AI, AI_VS_AI))
+        board_picker = ttk.Combobox(panel, textvariable=self.board_option, values=BOARD_OPTIONS,
+                                    state="readonly", width=27)
+        board_picker.grid(row=1, column=0, sticky="ew", pady=(8, 0))
+        mode_picker = self._add_option(panel, 2, "Play mode", self.mode, (HUMAN_VS_AI, AI_VS_AI))
         mode_picker.bind("<<ComboboxSelected>>", self._update_settings)
 
         self.player_labels = {}
         self.player_pickers = {}
-        for player, row, color in ((1, 3, BLUE), (2, 8, ORANGE)):
+        for player, row, color in ((1, 4, BLUE), (2, 9, ORANGE)):
             label = tk.Label(panel, background="white", foreground=color,
                              font=("Segoe UI", 10, "bold"))
             label.grid(row=row, column=0, sticky="w", pady=(16, 0))
@@ -183,13 +193,18 @@ class MatchView(tk.Frame):
                 self._add_option(panel, row + 3, "Difficulty", self.difficulties[player], DIFFICULTIES),
             )
 
+        tk.Checkbutton(
+            panel, text="MCTS immediate win or block", variable=self.tactical,
+            background="white", activebackground="white", foreground=TEXT,
+            selectcolor="white", anchor="w", font=("Segoe UI", 9),
+        ).grid(row=14, column=0, sticky="w", pady=(14, 0))
         tk.Button(
             panel, text="New Game", command=self.new_game,
             background=BLUE, foreground="white", activebackground="#154990",
             activeforeground="white", relief="flat", pady=7, font=("Segoe UI", 10, "bold"),
-        ).grid(row=13, column=0, sticky="ew", pady=(16, 0))
+        ).grid(row=15, column=0, sticky="ew", pady=(10, 0))
         tk.Label(panel, text="Changes apply to the next game.", background="white",
-                 foreground=MUTED, font=("Segoe UI", 9)).grid(row=14, column=0, sticky="w", pady=(6, 0))
+                 foreground=MUTED, font=("Segoe UI", 9)).grid(row=16, column=0, sticky="w", pady=(6, 0))
         self._update_settings()
 
     def _build_mcts_stats(self, sidebar):
@@ -215,7 +230,10 @@ class MatchView(tk.Frame):
 
     def _show_mcts_moves(self, move_stats, symbol=None, chosen_move=None):
         """Thay toàn bộ bảng bằng số liệu của lượt MCTS vừa xong."""
-        self.mcts_title.configure(text=f"MCTS moves · {symbol}" if symbol else "MCTS moves")
+        title = f"MCTS moves · {symbol}" if symbol else "MCTS moves"
+        if symbol and not move_stats:
+            title = f"Immediate win or block · {symbol}"
+        self.mcts_title.configure(text=title)
         self.mcts_table.delete(*self.mcts_table.get_children())
         for stats in move_stats:
             move = stats["move"]
@@ -252,7 +270,10 @@ class MatchView(tk.Frame):
             player: (self.algorithms[player].get(), self.difficulties[player].get())
             for player in ai_players
         }
-        self.game = Game(MAIN_SIZE, MAIN_WIN)
+        self.ai_tactical = self.tactical.get()      # chốt giá trị tùy chọn cho cả ván này
+        option = self.board_option.get()
+        self.ai_guarded = option == BOARD_OPTIONS[2]
+        self.game = Game(MAIN_SIZE, MAIN_WIN) if option == BOARD_OPTIONS[0] else Game(3, 3)
         self.last_ai_move.set("No AI move yet")
         self.ai_time.set("—")
         self.ai_nodes.set("—")
@@ -291,7 +312,7 @@ class MatchView(tk.Frame):
         self.turn_timer = None
         game = self.game
         algorithm, difficulty = self.ai_settings[game.current_player]
-        agent = _make_agent(algorithm, difficulty, game)
+        agent = _make_agent(algorithm, difficulty, game, self.ai_tactical, self.ai_guarded)
         result_queue = SimpleQueue()
         self.search_running = True
         Thread(target=_choose_move, args=(agent, game.copy(), result_queue), daemon=True).start()
