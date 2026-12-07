@@ -1,0 +1,3 @@
+challenger,opponent,depth,iterations,games,wins,draws,losses,win_rate,score,ms_per_move
+expecti_ab,uniform,2,0,50,42,0,8,0.84,0.84,1.2919652519588658
+uct_guided,uct_random,0,100,50,33,0,17,0.66,0.66,186.19904376030865

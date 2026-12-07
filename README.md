@@ -1,6 +1,6 @@
 # Tic-Tac-Toe 5 quân với Minimax, Alpha-Beta và MCTS-UCT
 
-Bài tập lớn môn AI của nhóm 1. Hạn nộp 10/12/2026. [Báo cáo IEEE (PDF)](report/main.pdf)
+Bài tập lớn môn AI của nhóm 1. Hạn nộp 10/12/2026. [Mã nguồn báo cáo IEEE](report/main.tex)
 
 [Video demo](results/demo/demo.mp4) · [Ảnh 9×9](results/demo/human-vs-mcts.png) · [Ảnh ván 3×3](results/demo/ai-vs-ai-guarded.png)
 
@@ -18,7 +18,7 @@ Chọn bàn 9×9 hoặc 3×3, chế độ người đấu AI hoặc AI đấu AI
 
 ## Thực nghiệm và báo cáo
 
-`results/csv/` chứa kết quả từng ván, seed, bên đi trước và số liệu tổng hợp. Bộ chính thức có 5.200 ván ở 104 cấu hình. Mỗi cấu hình gồm 50 ván và đổi lượt đi trước. Thí nghiệm chọn nước còn có 2.000 lần tìm kiếm ghép cặp cho mỗi mức iteration.
+`results/csv/` chứa kết quả từng ván, seed, bên đi trước và số liệu tổng hợp. Phần cờ ba/năm quân có 5.200 ván ở 104 cấu hình. Phần Cờ cá ngựa có thêm 100 ván ở hai cấu hình. Mỗi cấu hình gồm 50 ván và đổi bên đi trước. Thí nghiệm chọn nước trên bàn 3×3 còn có 2.000 lần tìm kiếm ghép cặp cho mỗi mức iteration.
 
 | Lệnh từ thư mục gốc | Kết quả |
 |---|---|
@@ -31,10 +31,13 @@ Chọn bàn 9×9 hoặc 3×3, chế độ người đấu AI hoặc AI đấu AI
 | `python -m experiments.exp_improvements --workers 6` | UCB1-Tuned, progressive bias và đối chứng c thấp |
 | `python -m experiments.exp_guarded --workers 4` | Duyệt mọi nước đối phương và kiểm tra hai trận đối đầu của chế độ có Minimax |
 | `python -m experiments.make_report_tables` | Kiểm tra dữ liệu chính thức và sinh bảng LaTeX, biểu đồ |
+| `python -m experiments.exp_horse_race --workers 6` | Chạy 100 ván Cờ cá ngựa và so sánh số nút trước, sau cắt tỉa trên 25 thế cờ |
 
 Để chạy thử một cấu hình và ghi vào `results/quick/`, dùng `python -m experiments.exp_rollout --quick --board small --games 2 --iterations 100`. Khi chạy khảo sát c hoặc rollout theo từng bàn và iteration, CSV chính thức chỉ thay các cấu hình vừa chạy. Dùng cờ `--quick` cho các lượt chạy ít ván để giữ nguyên bộ dữ liệu báo cáo.
 
-Các lệnh dùng Python ngay sau khi cài đặt. Có thể biên dịch bộ tăng tốc cho thí nghiệm 3×3 và 9×9 bằng `python -m experiments.native --compiler <đường-dẫn>` với Clang, GCC hoặc Zig trên hệ thống 64-bit. Thư viện nằm trong `.build/`. Đặt biến môi trường `AI_G1_PYTHON_ONLY=1` để chạy bằng Python khi thư viện đã có. Kết quả chính thức dùng bộ tăng tốc cho các trận MCTS và dùng Python cho chế độ Minimax lọc nước. Thời gian đo phụ thuộc máy, trình biên dịch và số tiến trình. Xem [hướng dẫn biên dịch báo cáo](report/README.md).
+Các thí nghiệm chạy bằng Python sau khi cài đặt thư viện. Bộ CSV trong repo ghi lại kết quả của đợt đo trước, trong đó các loạt MCTS chính đã dùng bản tăng tốc bằng C. Để công bố số đo thuần Python, chạy lại các loạt này rồi tạo lại bảng, biểu đồ và PDF. [Hướng dẫn biên dịch báo cáo](report/README.md)
+
+Để đo lại 5.100 ván bằng Python, chạy lần lượt sáu lệnh trong bảng từ `exp_mcts_correctness` đến `exp_improvements`. Giữ mặc định 50 ván mỗi cấu hình và ghi lại CPU, phiên bản Python cùng số tiến trình thực tế. So sánh kết quả với CSV cũ trước khi cập nhật nhận xét trong báo cáo. Loạt MCTS có bộ lọc Minimax và loạt Cờ cá ngựa đã dùng Python.
 
 ## Giao diện của lớp Game
 
@@ -51,6 +54,8 @@ game.play(40)
 - `result_for(player)` trả về `1.0` (thắng), `0.5` (hòa) hoặc `0.0` (thua) sau khi ván kết thúc.
 
 ## Bonus Cờ cá ngựa
+
+Mục **Vietnamese Horse Race (Bonus Task 2)** trình bày luật, mô hình AI, kết quả đối đầu và giới hạn của thí nghiệm. [Mã nguồn mục Bài 2](report/sections/horse_race.tex) · [Nhật ký 100 ván](results/csv/horse_race_games.csv) · [25 thế cờ so sánh cắt tỉa](results/csv/horse_race_pruning.csv)
 
 Chạy từ thư mục gốc `python -m src.horse_race.app`. Chọn người chơi hoặc AI cho hai bên Đỏ
 và Xanh dương, sau đó bấm **Ván mới**. Bàn hiển thị đủ bốn màu, hai góc còn lại để trống.

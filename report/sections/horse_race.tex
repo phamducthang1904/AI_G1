@@ -1,0 +1,28 @@
+\section{Vietnamese Horse Race (Bonus Task 2)}
+\label{sec:horse}
+\subsection{Choosing a horse after a roll}
+In {\authorfont Cờ cá ngựa}, the player sees the die before choosing a horse. The practical task is to supply a computer opponent for a human player. A player may advance a front runner, launch another horse, or capture an opponent. Future rolls determine when the opponent can respond. The desktop application also lets two agents play each other and displays the search time and node count for each move.
+
+We model the two-player variant as a finite stochastic game. A state records four horse positions per side, the side to act, the current die face (zero means awaiting a roll), and the number of completed rolls. The players start 26 squares apart on a 52-square circuit. A 1 or 6 can launch a horse. On the track, a horse moves the full roll, cannot jump an occupied square, and sends an opponent back to its yard on landing. A legal move on a 6 earns another roll. A player with no legal move passes, including on a 6. Each player has a private six-square home lane. Occupying home squares 3 through 6 wins. The game ends in a draw after 500 completed rolls if neither side has won.
+
+Consider Red horses on track squares 10 and 4, a Blue horse on 15 and all remaining horses in their yards. The squares are numbered from Red's start. After rolling a 5, Red can play $10\to15$ and send Blue back to its yard, or play $4\to9$ and leave Blue on the track. Both moves advance five squares. The capture also removes Blue's accumulated progress. This is a choice the search and rollout policies can distinguish.
+
+\subsection{Expectiminimax and sampled dice}
+At a decision node, expectiminimax maximizes or minimizes the value according to the actual side to move, including bonus turns. At a chance node it averages the six legal die outcomes, $V(s)=\tfrac{1}{6}\sum_{f=1}^{6}V(s_f)$, where $s_f$ includes any forced pass. Search depth counts played moves and passes. Terminal scores are $+1$, $0$, and $-1$ for a win, draw, and loss.
+
+For an unfinished state, let $p$ be a horse's progress, with $p=-1$ in the yard, $0$ at its start and $52$ at home square 1. Its contribution is
+\[
+ h(p)=\max(0,p+1)+4\max(0,p-51)+12\,\mathbf{1}_{p\ge54}.
+\]
+The evaluator subtracts the opponent's four contributions from the player's four and divides by 400. The pruned search uses the same evaluator. After summing some face values to $S$ with $r$ faces left, the full mean lies in $[(S-r)/6,(S+r)/6]$. This bound can rule out a branch before all six faces have been searched.
+
+UCT samples a fair die at chance nodes and uses the exploration rule only when choosing a move. It plays the most-visited root move. A random rollout samples uniformly among distinct legal moves, counting equivalent launches as one move. At a choice, the guided rollout takes the best immediate evaluator score for the moving side with probability 0.8 and samples uniformly otherwise. Rollouts stop at a terminal state or after 32 additional completed rolls. Mapping the evaluation $v$ to $(1+v)/2$ gives a reward on the UCT scale.
+
+\subsection{Experiments and results}
+We played 50 complete games per matchup using the Python game engine and six worker processes. Each pair of games used the same die sequence with the starting seats reversed. Move selection used separate random streams. The first matchup tested depth-two pruned expectiminimax against uniform move choice. The second tested guided against random rollouts at $c=1.4$ and 100 iterations per decision for both agents. The runner played forced moves directly. Timing covers choices between distinct moves and averages each game's mean time. Node counts are pooled per choice. Expectiminimax counts visited nodes and UCT counts allocated tree nodes.
+
+\resulttable{tab:horse}{Horse Race results. The top two rows are one matchup and the bottom two are the other.}{horse_race}
+
+Table~\ref{tab:horse} shows that two-ply search beat uniform play in \HorseSearchWins{} of 50 games. Guided UCT won \HorseGuidedWins{} of 50. Across the 25 die sequences it won from both seats on nine, split the pair on 15 and lost both games on one. Both UCT players built about 101 nodes per decision. Guided rollouts evaluated alternative moves and used \HorseTimeRatio{} times as much decision time. A time-matched contest would therefore test a different question. These match results cover one search budget and two active players.
+
+We also sampled one decision from each of \HorseProbeCount{} seeded games between uniform players, taking the first position after at least 30 rolls with two or more distinct moves. At depth three, plain and pruned expectiminimax agreed on the root value in all positions and chose the same horse in \HorseSameMoves{}. Pruning reduced total visited nodes from \HorsePlainNodes{} to \HorsePrunedNodes{} (\HorseNodeSaving{}). With six equally likely outcomes per roll, the bounds can remain wide until most faces have been evaluated.

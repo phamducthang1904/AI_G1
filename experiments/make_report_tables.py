@@ -8,8 +8,10 @@ from pathlib import Path
 from statistics import mean
 
 from experiments.exp_mcts_correctness import OPPONENTS
+from experiments import exp_horse_race as race
 from experiments.exp_n_vs_winrate import LOW_ITERS
 from src import config
+from src.horse_race.rules import MAX_TURNS
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "results/csv"
@@ -77,6 +79,52 @@ def wdl(row):
     return "/".join(row[k] for k in ("wins", "draws", "losses"))
 
 
+def horse_race_results():
+    settings = [(*race.MATCHES[0], race.DEPTH, 0), (*race.MATCHES[1], 0, race.ITERATIONS)]
+    keys = ("challenger", "opponent", "depth", "iterations")
+    summaries = verify_series("horse_race", keys, settings)
+    games = defaultdict(list)
+    for row in read("horse_race_games"):
+        if (int(row["dice_seed"]) != config.SEED + int(row["game"]) // 2
+                or not 1 <= int(row["rolls"]) <= MAX_TURNS
+                or (float(row["result"]) == 0.5 and int(row["rolls"]) != MAX_TURNS)):
+            raise ValueError("Invalid horse race seed, roll count, or draw")
+        games[row["challenger"]].append(row)
+    labels = {"expecti_ab": "Expectiminimax (pruned)", "uniform": "Uniform move",
+              "uct_guided": "UCT (guided rollout)", "uct_random": "UCT (random rollout)"}
+    lines = []
+    by_player = {}
+    times = {}
+    for a, b, depth, iterations in settings:
+        summary = summaries[a, b, str(depth), str(iterations)]
+        for side, player in (("a", a), ("b", b)):
+            ordered = ("wins", "draws", "losses") if side == "a" else ("losses", "draws", "wins")
+            counts = [int(summary[field]) for field in ordered]
+            by_player[player] = counts
+            rows = games[a]
+            decisions = sum(int(row["decisions_" + side]) for row in rows)
+            nodes = sum(int(row["nodes_" + side]) for row in rows)
+            if decisions <= 0 or ((player == "uniform") != (nodes == 0)):
+                raise ValueError(f"Invalid horse race search counters for {player}")
+            ms = mean(float(row["ms_per_move_" + side]) for row in rows)
+            times[player] = ms
+            lines.append([labels[player], "/".join(map(str, counts)), f"{counts[0]/len(rows):.0%}".replace("%", r"\%"),
+                          f"{nodes/decisions:.1f}", f"{ms:.2f}" if ms >= 0.01 else r"$<0.01$"])
+    table("horse_race", ["Player", "W/D/L", "Win", "Nodes", "ms"], lines)
+    probes = read("horse_race_pruning")
+    if (sorted(int(r["seed"]) for r in probes) != list(range(config.SEED, config.SEED + 25))
+            or any(int(r["pruned_nodes"]) > int(r["plain_nodes"]) or
+                   not isclose(float(r["plain_value"]), float(r["pruned_value"]), abs_tol=1e-12) for r in probes)):
+        raise ValueError("Invalid depth-three horse race comparison")
+    plain, pruned = (sum(int(r[k + "_nodes"]) for r in probes) for k in ("plain", "pruned"))
+    return {"HorseGames": sum(map(len, games.values())), "HorseSearchWins": by_player["expecti_ab"][0],
+            "HorseGuidedWins": by_player["uct_guided"][0], "HorseProbeCount": len(probes),
+            "HorseTimeRatio": f"{times['uct_guided'] / times['uct_random']:.2f}",
+            "HorseSameMoves": sum(r["plain_move"] == r["pruned_move"] for r in probes),
+            "HorsePlainNodes": f"{plain:,}", "HorsePrunedNodes": f"{pruned:,}",
+            "HorseNodeSaving": f"{1 - pruned/plain:.1%}".replace("%", r"\%")}
+
+
 def generate(figures=True):
     budgets = config.ITERATIONS
     TABLES.mkdir(exist_ok=True)
@@ -139,6 +187,7 @@ def generate(figures=True):
     total = sum(int(r["games"]) for group in series for r in group.values())
     macros = {"TotalGames":total,"GuardAgainstAB":wdl(guarded[opponents[0],"100"]),
               "GuardAgainstRandom":wdl(guarded[opponents[1],"100"])}
+    macros.update(horse_race_results())
     (TABLES/"metrics.tex").write_text("".join("\\newcommand{\\"+k+"}{"+str(v)+"}\n" for k,v in macros.items()), encoding="utf-8")
     if figures:
         from experiments.plots import plot_rollout_comparison
@@ -147,6 +196,7 @@ def generate(figures=True):
         plot_n_vs_wn(DATA/"mcts_n_vs_wn_quality.csv",FIGURES/"mcts_n_vs_wn.png")
         plot_rollout_comparison(DATA/"rollout_comparison.csv",FIGURES)
     print(f"Verified {total} games in {sum(map(len, series))} match configurations.")
+    print(f"Verified {macros['HorseGames']} horse races and {macros['HorseProbeCount']} pruning positions.")
 
 
 if __name__ == "__main__":

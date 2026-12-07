@@ -57,23 +57,11 @@ def make_agent(spec, seed):
     raise ValueError(f"spec không hợp lệ: {spec}")
 
 
-def benchmark_agent(spec, seed, size, win):
-    from experiments.native import BenchmarkMCTS, enabled
-    if enabled() and (size, win) in ((3, 3), (9, 5)):
-        if spec[0] == "mcts" and not any(spec[4:]):
-            return BenchmarkMCTS(spec[2], spec[1], spec[3], seed)
-        if spec[0] == "mcts_rollout":
-            return BenchmarkMCTS(spec[3], spec[2], spec[4], seed, policy=spec[1])
-        if spec[0] == "uct_variant":
-            return BenchmarkMCTS(spec[3], spec[2], "N", seed, variant=spec[1])
-    return make_agent(spec, seed)
-
-
 def play_game(task):
     """Chơi một ván. task = (spec_a, spec_b, a_first, size, win, seed)."""
     spec_a, spec_b, a_first, size, win, seed = task
-    agent_a = benchmark_agent(spec_a, seed, size, win)
-    agent_b = benchmark_agent(spec_b, seed + 1, size, win)
+    agent_a = make_agent(spec_a, seed)
+    agent_b = make_agent(spec_b, seed + 1)
     game = Game(size, win)
     time_a, time_b, moves_a, moves = 0.0, 0.0, 0, 0
     while not game.is_terminal():

@@ -19,7 +19,7 @@ from src import config
 from src.agents.mcts.mcts import MCTSAgent
 from src.game.board import Game
 from src.agents.solved_3x3 import optimal_moves
-from experiments.match import add_common_args, benchmark_agent, run_games, save_match, write_csv
+from experiments.match import add_common_args, run_games, save_match, write_csv
 
 LOW_ITERS = [10, 20, 50, 100, 500, 1000]
 
@@ -51,7 +51,7 @@ def quality(n_positions, n_seeds, iterations, c=1.4):
         picks = [{"N": Counter(), "W/N": Counter()} for _ in positions]
         for p, g in enumerate(positions):
             for s in range(n_seeds):
-                agent = benchmark_agent(("mcts", c, it, "N"), config.SEED + 1000 * p + s, g.size, g.win_len)
+                agent = MCTSAgent(iterations=it, c=c, seed=config.SEED + 1000 * p + s)
                 agent.choose_move(g)
                 chosen = {}
                 for rule in ("N", "W/N"):

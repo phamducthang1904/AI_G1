@@ -3,6 +3,7 @@ import random
 
 import pytest
 
+from experiments.exp_horse_race import play_game
 from src.horse_race.board_view import BOARD_SIZE, HOME_CELLS, TRACK_CELLS, rotate
 from src.horse_race.mcts import Node, RaceMCTSAgent
 from src.horse_race.rules import DICE_FACES, MAX_TURNS, TRACK_LENGTH, YARD, RaceState, track_square
@@ -149,3 +150,15 @@ def test_chance_pruning_returns_a_bound():
     value = ExpectiminimaxAgent(depth=1)._chance_value(state, 1, player=0, alpha=-math.inf, beta=math.inf)
     assert value <= bound <= 0.95
     assert agent.cutoffs > 0
+
+
+def test_race_match_reuses_dice_and_reverses_challenger_statistics():
+    # Deterministic self-play follows exactly the same board trajectory in each seat order.
+    first, second = (play_game(("expecti_ab", "expecti_ab", index, 0)) for index in (0, 1))
+    assert (first["a_first"], second["a_first"]) == (1, 0)
+    assert first["dice_seed"] == second["dice_seed"] and first["seed"] != second["seed"]
+    assert first["rolls"] == second["rolls"]
+    assert first["result"] + second["result"] == 1.0
+    for field in ("decisions", "nodes"):
+        assert first[field + "_a"] == second[field + "_b"] > 0
+        assert first[field + "_b"] == second[field + "_a"] > 0
