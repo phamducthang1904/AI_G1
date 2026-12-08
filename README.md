@@ -35,7 +35,7 @@ Chọn bàn 9×9 hoặc 3×3, chế độ người đấu AI hoặc AI đấu AI
 
 Để chạy thử một cấu hình và ghi vào `results/quick/`, dùng `python -m experiments.exp_rollout --quick --board small --games 2 --iterations 100`. Khi chạy khảo sát c hoặc rollout theo từng bàn và iteration, CSV chính thức chỉ thay các cấu hình vừa chạy. Dùng cờ `--quick` cho các lượt chạy ít ván để giữ nguyên bộ dữ liệu báo cáo.
 
-Bộ CSV gồm 5.100 ván MCTS được đo lại bằng CPython 3.12.14 trên Codex Cloud (Intel Xeon Platinum 8573C, Linux x86-64, quota 2 CPU, 2 worker). Dữ liệu gốc của Minimax-guarded, so sánh Minimax/Alpha-Beta và Cờ cá ngựa được giữ nguyên. Đối chiếu cả 102 cấu hình với CSV cũ cho thấy seed, bên đi trước, kết quả và số nước trùng ở từng ván. [Báo cáo IEEE (PDF)](report/main.pdf) · [Hướng dẫn biên dịch](report/README.md)
+Bộ CSV gồm 5.100 ván MCTS được đo lại bằng CPython 3.12.14 trên Codex Cloud (Intel Xeon Platinum 8573C, Linux x86-64, quota 2 CPU, 2 worker). [Báo cáo IEEE (PDF)](report/main.pdf) · [Hướng dẫn biên dịch](report/README.md)
 
 Để tái lập 5.100 ván, chạy lần lượt sáu lệnh từ `exp_c_values` đến `exp_improvements`, giữ mặc định 50 ván mỗi cấu hình và 25 ván mỗi bên đi trước. Ghi lại CPU, quota, phiên bản Python và số worker của lần chạy mới.
 
@@ -55,7 +55,7 @@ game.play(40)
 
 ## Bonus Cờ cá ngựa
 
-Mục **Vietnamese Horse Race (Bonus Task 2)** trình bày luật, mô hình AI, kết quả đối đầu và giới hạn của thí nghiệm. [Mã nguồn mục Bài 2](report/sections/horse_race.tex) · [Nhật ký 100 ván](results/csv/horse_race_games.csv) · [25 thế cờ so sánh cắt tỉa](results/csv/horse_race_pruning.csv)
+Mục **Vietnamese Horse Race** trình bày luật, mô hình AI, kết quả đối đầu và giới hạn của thí nghiệm. [Mã nguồn mục Bài 2](report/sections/horse_race.tex) · [Nhật ký 100 ván](results/csv/horse_race_games.csv) · [25 thế cờ so sánh cắt tỉa](results/csv/horse_race_pruning.csv)
 
 Chạy từ thư mục gốc `python -m src.horse_race.app`. Chọn người chơi hoặc AI cho hai bên Đỏ
 và Xanh dương, sau đó bấm **Ván mới**. Bàn hiển thị đủ bốn màu, hai góc còn lại để trống.

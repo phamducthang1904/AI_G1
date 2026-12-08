@@ -2,7 +2,7 @@
 
 Mã nguồn báo cáo nằm trong [main.tex](main.tex) và thư mục `sections/`.
 
-Mục **Vietnamese Horse Race (Bonus Task 2)** trình bày mô hình xúc xắc, hai thuật toán tìm kiếm, 100 ván đối đầu và 25 thế cờ kiểm tra cắt tỉa. [Mã nguồn của mục Bài 2](sections/horse_race.tex) · [Kết quả từng ván](../results/csv/horse_race_games.csv)
+Mục **Vietnamese Horse Race** trình bày mô hình xúc xắc, hai thuật toán tìm kiếm, 100 ván đối đầu và 25 thế cờ kiểm tra cắt tỉa. [Mã nguồn của mục Bài 2](sections/horse_race.tex) · [Kết quả từng ván](../results/csv/horse_race_games.csv)
 
 Bộ CSV dùng dữ liệu Codex Cloud cho 5.100 ván MCTS và giữ dữ liệu gốc cho Minimax-guarded, so sánh Minimax/Alpha-Beta và Cờ cá ngựa. Xem môi trường đo và phạm vi từng nhóm số liệu trong `sections/setup.tex`.
 

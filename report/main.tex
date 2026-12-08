@@ -15,13 +15,16 @@
 \newcommand{\resulttable}[3]{\begin{table}[!htbp]\centering\caption{#2}\label{#1}%
   \footnotesize\setlength{\tabcolsep}{3pt}\input{tables/#3}\end{table}}
 \begin{document}
-\title{Adversarial Search in Five-in-a-Row\\and Vietnamese Horse Race}
-\author{\IEEEauthorblockN{{\authorfont Phạm Đức Thắng (25020401), Ngô Thế Tuấn, Phạm Phương Linh}}
+\title{Adversarial Search in Tic-Tac-Toe\\and Vietnamese Horse Race}
+\author{\IEEEauthorblockN{{\authorfont Phạm Đức Thắng (25020401), Ngô Thế Tuấn (25020373), Phạm Phương Linh (25023299)}}
 \IEEEauthorblockA{Group 1, Artificial Intelligence Course Project}}
 \maketitle
 \begin{abstract}
-We compare minimax and Monte Carlo tree search (MCTS) on three-in-a-row, five-in-a-row and a two-player Vietnamese Horse Race game with dice. Across \TotalGames{} placement games we vary exploration, search budget, final-move selection and rollout policy. On the nine-by-nine board, tactical rollouts win 41 of 50 games against random rollouts at 100 iterations per move. On the solved three-by-three board, plain MCTS can lose, while an exact minimax filter rules out every reachable loss from either seat. In \HorseGames{} additional horse races, depth-two expectiminimax wins \HorseSearchWins{} of 50 games against uniform play, and guided rollouts win \HorseGuidedWins{} of 50 against random rollouts at equal search budgets. Modeling the die explicitly lets us measure how much each policy contributes when players control the move and chance determines which moves are available.
+We compare minimax and Monte Carlo tree search (MCTS) on two Tic-Tac-Toe variants (3-by-3 and 9-by-9) and a two-player Vietnamese Horse Race game with dice. Across \TotalGames{} placement games we vary exploration, search budget, final-move selection and rollout policy. On the nine-by-nine board, tactical rollouts win 41 of 50 games against random rollouts at 100 iterations per move. On the solved three-by-three board, plain MCTS can lose, while an exact minimax filter rules out every reachable loss from either seat. In \HorseGames{} additional horse races, depth-two expectiminimax wins \HorseSearchWins{} of 50 games against uniform play, and guided rollouts win \HorseGuidedWins{} of 50 against random rollouts at equal search budgets. Modeling the die explicitly lets us measure how much each policy contributes when players control the move and chance determines which moves are available.
 \end{abstract}
+\begin{IEEEkeywords}
+Monte Carlo tree search, UCT, minimax, alpha-beta, game playing
+\end{IEEEkeywords}
 
 \section{Introduction}
 A single threat may decide a five-in-a-row game on the next turn, yet an empty nine-by-nine board offers 81 first moves. Minimax looks for a strong response from the opponent. MCTS spends a finite budget sampling continuations and refining the estimates of moves that look promising \cite{Browne2012}. A small board lets us compare those estimates with ground truth before studying the larger game.
@@ -48,11 +51,20 @@ Table~\ref{tab:minimax} compares the same four-move opening for both algorithms 
 \input{sections/discussion_n_vs_wn}
 \input{sections/uct_improvements}
 \section{Discussion}
-The parameter sweep and the matched-budget experiments answer different questions. Increasing one agent's budget against a fixed reference measures how additional computation changes the contest. Increasing both budgets together measures how the relative advantages of two policies evolve. The decline in the heuristic policy's advantage at larger matched budgets can coexist with improvement across budgets in the fixed-reference sweep.
+\noindent\textbf{RQ1 (Pruning).}
+At equal depth and move order, alpha-beta reduced visited nodes by 62.2\% on three-by-three and 57.3\% on nine-by-nine (Table~\ref{tab:minimax}). Savings depend on when the search finds a cutoff.
 
-A rollout policy changes the distribution of terminal outcomes that estimate a leaf's value. Tactical rollouts can reduce implausible blunders, but require additional work and may favor local moves. A learned value network offers a related way to estimate expected outcomes directly from a position. AlphaGo combined a learned value function with fast rollouts \cite{Silver2016}. Our agents use hand-written simulation policies.
+\noindent\textbf{RQ2 (Exploration and no-loss play).}
+On nine-by-nine, $c=1.0$ led at 500 iterations and $c=0.5$ at 1000 and 5000 (Table~\ref{tab:clarge}). The fixed reference means the sweep also measures relative search effort. On three-by-three, the exact minimax filter guarantees a draw or better from an empty board for either seat (Table~\ref{tab:proof}).
 
-With 50 games per setting, one win changes the observed win rate by two percentage points. For example, a Wilson 95\% interval for 41 wins in 50 games is approximately $[0.69,0.90]$ under independent Bernoulli trials. This is a descriptive interval. Players alternate seats, some comparisons share seeds, and repeated searches on the same position form a cluster. Small differences across many settings require independent replication. Elapsed times include scheduling under load. A fixed-time tournament, additional openings and stronger large-board opponents would test how far these findings generalize.
+\noindent\textbf{RQ3 (Final move).}
+On the same tree, $W/N$ found more optimal moves at ten iterations and tied $N$ at 1000 (Table~\ref{tab:quality}). Counts reflect which moves sustained search effort. With few iterations, many moves can tie on one visit.
+
+\noindent\textbf{RQ4 (Rollouts and tree policy).}
+On nine-by-nine, the heuristic won 41 of 50 games at 100 iterations and took about 74 times as long per move as random rollout (Table~\ref{tab:rolllarge}). UCB1-Tuned with $c=1$ matched the low-$c$ control, and results for progressive bias varied with budget (Table~\ref{tab:implarge}). Rollouts estimate a leaf's value from sampled play. AlphaGo also used a learned network to estimate value directly \cite{Silver2016}.
+
+\noindent\textbf{Limitations.}
+For 41 wins in 50 games, the Wilson 95\% interval is about $[0.69,0.90]$ under independent trials. Shared seeds and repeated searches on the same position limit that interpretation. Fixed-time matches, additional openings and stronger opponents would help test these findings on the larger board.
 
 \input{sections/horse_race}
 \section{Conclusion}
@@ -60,7 +72,7 @@ Pruning reduced the work of minimax in both measured positions. On five-in-a-row
 
 In Horse Race, accounting for all six die outcomes made shallow search competitive against uniform play. Guiding sampled continuations by horse progress also improved the observed win rate at equal iteration budgets, with a measurable cost in decision time.
 
-\begin{thebibliography}{5}
+\begin{thebibliography}{6}
 \input{sections/refs_B}
 \bibitem{Silver2016} D. Silver \emph{et al.}, “Mastering the game of Go with deep neural networks and tree search,” \emph{Nature}, vol. 529, pp. 484--489, 2016, doi: 10.1038/nature16961.
 \end{thebibliography}

@@ -1,5 +1,4 @@
 \subsection{Finite search and a no-loss guarantee}
-\label{sec:results-mcts}
 \resulttable{tab:correctness}{Plain UCT on three-by-three. Each entry gives W/D/L in 50 games.}{correctness}
 Against optimal alpha-beta, plain UCT lost 14 games at 100 iterations and seven at 500 (Table~\ref{tab:correctness}). The 1000-iteration sample contained 50 draws. Increasing the budget to 2000 still produced one loss under a different set of seeds. In a separate replay, X used the same optimal opponent and O used plain UCT at 1000 iterations with random seed 8. The game went $0,6,1,2,4,8,7$. After X opened in corner 0, centre 4 was O's only drawing reply. The one-ply tactical option could not recognize the error at that point because neither side yet had a winning threat.
 
@@ -7,6 +6,7 @@ Against optimal alpha-beta, plain UCT lost 14 games at 100 iterations and seven 
 For the hybrid, we traversed the graph from an empty board, exploring every minimax-optimal move for the guarded player and every legal move for the opponent. Identical boards were counted once per seat. Table~\ref{tab:proof} contains zero losing terminals for either seat. This exhaustive result covers all choices made by MCTS within the allowed set. In additional 50-game matches at 100 iterations, the hybrid recorded \GuardAgainstAB{} against optimal alpha-beta and \GuardAgainstRandom{} against the uniform random player. Only the three-by-three game was solved exactly.
 
 \subsection{Exploration and budget}
+\label{sec:results-mcts}
 \resulttable{tab:csmall}{Three-by-three W/D/L against a fixed 1000-iteration reference. Columns give challenger budgets.}{c_wdl_3x3}
 \resulttable{tab:clarge}{Five-in-a-row W/D/L against the same reference.}{c_wdl_9x9}
 \begin{figure}[!htbp]\centering
