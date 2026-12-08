@@ -30,4 +30,4 @@ On three-by-three the heuristic recorded 13 wins and five losses at budget 100. 
 \includegraphics[width=\columnwidth]{../results/figures/rollout_comparison_9x9.png}
 \caption{Matched-budget search on nine-by-nine. Left: challenger score against the random-rollout policy. Right: elapsed milliseconds per challenger move.}\label{fig:rollout}
 \end{figure}
-The heuristic checks moves for both sides on each simulation turn. In Table~\ref{tab:rolllarge} its mean time per move is higher than the random policy's at every budget. Figure~\ref{fig:rollout} gives the absolute cost for each challenger. An equal simulation count controls search effort in iterations while allowing elapsed time to differ.
+The heuristic checks moves for both sides on each simulation turn. On nine-by-nine its mean time per move relative to random rollout ranged from 65.20 to 73.51 across the four budgets (Table~\ref{tab:rolllarge}). Figure~\ref{fig:rollout} gives the absolute cost of each challenger. An equal simulation count controls search effort in iterations while allowing elapsed time to differ.

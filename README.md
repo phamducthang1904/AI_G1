@@ -23,21 +23,21 @@ Chọn bàn 9×9 hoặc 3×3, chế độ người đấu AI hoặc AI đấu AI
 | Lệnh từ thư mục gốc | Kết quả |
 |---|---|
 | `python -m experiments.exp_minimax_vs_ab` | So sánh số nút ở cùng thế cờ và độ sâu |
-| `python -m experiments.exp_mcts_correctness --workers 6` | MCTS đấu Alpha-Beta tối ưu và Random trên 3×3 |
-| `python -m experiments.exp_c_values --workers 6` | Khảo sát 4 giá trị c, 5 ngân sách và 2 kích thước bàn |
-| `python -m experiments.exp_n_vs_winrate --workers 6` | So sánh N với W/N trên cùng cây và qua đối đầu |
-| `python -m experiments.exp_rollout --workers 6` | So sánh rollout heuristic và ε-greedy với random |
-| `python -m experiments.exp_bonus_variants --workers 6` | Bỏ căn, thay logarit bằng số lượt thăm, giảm c theo vòng lặp |
-| `python -m experiments.exp_improvements --workers 6` | UCB1-Tuned, progressive bias và đối chứng c thấp |
+| `python -m experiments.exp_c_values --workers 2` | Khảo sát 4 giá trị c, 5 ngân sách và 2 kích thước bàn |
+| `python -m experiments.exp_mcts_correctness --workers 2` | MCTS đấu Alpha-Beta tối ưu và Random trên 3×3 |
+| `python -m experiments.exp_n_vs_winrate --workers 2` | So sánh N với W/N trên cùng cây và qua đối đầu |
+| `python -m experiments.exp_rollout --workers 2` | So sánh rollout heuristic và ε-greedy với random |
+| `python -m experiments.exp_bonus_variants --workers 2` | Bỏ căn, thay logarit bằng số lượt thăm, giảm c theo vòng lặp |
+| `python -m experiments.exp_improvements --workers 2` | UCB1-Tuned, progressive bias và đối chứng c thấp |
 | `python -m experiments.exp_guarded --workers 4` | Duyệt mọi nước đối phương và kiểm tra hai trận đối đầu của chế độ có Minimax |
 | `python -m experiments.make_report_tables` | Kiểm tra dữ liệu chính thức và sinh bảng LaTeX, biểu đồ |
 | `python -m experiments.exp_horse_race --workers 6` | Chạy 100 ván Cờ cá ngựa và so sánh số nút trước, sau cắt tỉa trên 25 thế cờ |
 
 Để chạy thử một cấu hình và ghi vào `results/quick/`, dùng `python -m experiments.exp_rollout --quick --board small --games 2 --iterations 100`. Khi chạy khảo sát c hoặc rollout theo từng bàn và iteration, CSV chính thức chỉ thay các cấu hình vừa chạy. Dùng cờ `--quick` cho các lượt chạy ít ván để giữ nguyên bộ dữ liệu báo cáo.
 
-Các thí nghiệm chạy bằng Python sau khi cài đặt thư viện. Bộ CSV trong repo ghi lại kết quả của đợt đo trước, trong đó các loạt MCTS chính đã dùng bản tăng tốc bằng C. Để công bố số đo thuần Python, chạy lại các loạt này rồi tạo lại bảng, biểu đồ và PDF. [Hướng dẫn biên dịch báo cáo](report/README.md)
+Bộ CSV gồm 5.100 ván MCTS được đo lại bằng CPython 3.12.14 trên Codex Cloud (Intel Xeon Platinum 8573C, Linux x86-64, quota 2 CPU, 2 worker). Dữ liệu gốc của Minimax-guarded, so sánh Minimax/Alpha-Beta và Cờ cá ngựa được giữ nguyên. Đối chiếu cả 102 cấu hình với CSV cũ cho thấy seed, bên đi trước, kết quả và số nước trùng ở từng ván. [Báo cáo IEEE (PDF)](report/main.pdf) · [Hướng dẫn biên dịch](report/README.md)
 
-Để đo lại 5.100 ván bằng Python, chạy lần lượt sáu lệnh trong bảng từ `exp_mcts_correctness` đến `exp_improvements`. Giữ mặc định 50 ván mỗi cấu hình và ghi lại CPU, phiên bản Python cùng số tiến trình thực tế. So sánh kết quả với CSV cũ trước khi cập nhật nhận xét trong báo cáo. Loạt MCTS có bộ lọc Minimax và loạt Cờ cá ngựa đã dùng Python.
+Để tái lập 5.100 ván, chạy lần lượt sáu lệnh từ `exp_c_values` đến `exp_improvements`, giữ mặc định 50 ván mỗi cấu hình và 25 ván mỗi bên đi trước. Ghi lại CPU, quota, phiên bản Python và số worker của lần chạy mới.
 
 ## Giao diện của lớp Game
 
